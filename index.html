@@ -74,6 +74,10 @@
   input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--p, 0%), var(--hover) 0); }
   input[type=range]::-webkit-slider-thumb { appearance: none; width: 17px; height: 17px; margin-top: -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #0002, 0 1px 4px #0006; }
   aside a { color: var(--dim); font-size: .78rem; padding: 0 1rem; text-decoration: none; } aside a:hover { color: var(--text); text-decoration: underline; }
+  .usb { display: inline-block; margin-left: .6rem; padding: .1rem .55rem; border-radius: 99px; font-size: .74rem; font-weight: 500; white-space: nowrap; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, #0000); }
+  #usbnote { display: flex; align-items: center; gap: 1rem; margin: .8rem 0 .5rem; padding: .75rem 1rem; border-radius: 11px; font-size: .88rem; color: var(--dim); background: color-mix(in srgb, var(--accent) 7%, #0000); }
+  #usbnote p { margin: 0; flex: 1; } #usbnote button { flex: none; }
+  #usbnote.now { --warn: light-dark(#8a5a00, #f0c070); color: var(--text); background: color-mix(in srgb, var(--warn) 13%, #0000); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, #0000); }
   #lang { background-color: transparent; color: var(--dim); }
   #backups { min-width: 13rem; }
   #import { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -127,9 +131,10 @@
 
     <div id="lightsec">
       <section class="form" id="v-light">
+        <div id="usbnote" role="note"><p id="usbtext"></p><button id="tousb" class="primary">Auf USB wechseln</button></div>
         <label>Live auf der Tastatur zeigen <input type="checkbox" id="live" checked></label>
         <p class="hint" id="nolive">Pulsar Point kann die Tastatur nur gespeichert abspielen, nicht live.</p>
-        <label>Effekt <select id="effect"></select></label>
+        <label><span>Effekt <span class="usb" id="usbtag">Speichern nur per USB</span></span> <select id="effect"></select></label>
         <label id="l-color">Farbe <input type="color" id="color"></label>
         <div id="own">
           <label>Muster <select id="pattern"></select></label>
@@ -140,7 +145,7 @@
         </div>
         <label id="l-color2">Zweite Farbe <input type="color" id="color2"></label>
         <label id="l-period"><span>Dauer <output id="o-period"></output></span> <input type="range" id="period"></label>
-        <label id="l-brush">Einzelne Tasten: Farbe wählen, dann oben anklicken (nochmal klicken entfernt) <input type="color" id="brush" value="#ff0000"></label>
+        <label id="l-brush"><span>Einzelne Tasten: Farbe wählen, dann oben anklicken (nochmal klicken entfernt) <span class="usb">Speichern nur per USB</span></span> <input type="color" id="brush" value="#ff0000"></label>
         <div class="row"><button id="volcolors">DRU gelb, ROL rot, P/U grün</button><button id="clearcolors" class="quiet">Einzelfarben entfernen</button></div>
         <p class="hint" id="hint-own"></p>
         <label id="l-direction">Richtung <select id="direction">
@@ -403,6 +408,8 @@ $('live').onchange = preview;
 $('keyson').onchange = () => run('Schalte um …', async () => { await G.setKeysOn(hidpp, $('keyson').checked); state.keysOn = $('keyson').checked; }, 'Umgeschaltet');
 
 const snapshot = () => JSON.stringify([records.map(G.hex).sort(), lighting(), $('brightness').value, $('startup').checked, $('shutdown').checked]);
+// Own effects can be sent over the cable only; one that is in the keyboard already can be chosen over Bluetooth too.
+const needsCable = () => !!device && device.productId === 0xB389 && !!state && +$('effect').value === 0x0C && !!design && !(state.pictures || []).includes(G.pictureName({ design }));
 const dirty = () => !!state && !state.problem && snapshot() !== initial;
 
 function render() {
@@ -412,6 +419,10 @@ function render() {
   if (e.own) $('l-period').hidden = !!FX.PATTERNS[design.pattern].still;
   $('hint-own').textContent = e.own ? (device && device.productId === 0xB389 && !FX.PATTERNS[design.pattern].still ? T('Über Bluetooth ruckelt die Live-Vorschau, per USB-Kabel läuft sie flüssiger. Gespeichert spielt die Tastatur den Effekt selbst ab.') : '')
     : T('Ein Klick auf eine Taste macht daraus einen eigenen Effekt, in dem einzelne Tasten ihre Farbe behalten.') + (+$('effect').value === 0x17 ? ' ' + T('Auf Tastendruck reagieren kann nur Ripple selbst.') : '');
+  const cable = needsCable() && dirty(); // the reason saving won't work right now
+  $('usbtag').hidden = !e.own; $('usbnote').className = cable ? 'now' : ''; $('tousb').hidden = !cable;
+  $('usbtext').textContent = cable ? T('Du bist über Bluetooth verbunden: Diesen Effekt kannst du ansehen, aber nicht speichern. USB-Kabel anschließen, „Auf USB wechseln“ klicken und die G515 auswählen. Deine Änderungen bleiben erhalten.')
+    : T('USB-Kabel nötig zum Speichern von: eigenen Effekten und Farben einzelner Tasten. Alles andere lässt sich auch über Bluetooth speichern.');
   $('o-period').value = p >= 1000 ? (p / 1000).toLocaleString(LANG.current) + ' s' : p + ' ms';
   $('o-dim').value = $('dim').value + ' %'; $('o-brightness').value = $('brightness').value + ' %';
   $('connect').disabled = $('switch').disabled = busy; $('switch').hidden = !device; $('app').disabled = busy; $('app').hidden = !state; $('intro').hidden = !!state; $('nav').hidden = !state;
@@ -443,7 +454,8 @@ function render() {
   $('link').className = device ? 'on' : ''; $('device').textContent = device ? device.productName : T('G515 Konfigurator');
   $('link').textContent = !device ? T('Nicht verbunden') : demo ? 'Demo' : device.productId === 0xB389 ? 'Bluetooth' : 'USB'; $('connect').textContent = T(device ? 'Neu einlesen' : 'Tastatur verbinden');
   $('save').disabled = $('revert').disabled = busy || !dirty();
-  if (!busy && dirty()) say(T('Ungespeicherte Änderungen')); else if ($('status').textContent === T('Ungespeicherte Änderungen')) say('');
+  const notes = [T('Ungespeicherte Änderungen'), T('Zum Speichern USB-Kabel nötig')];
+  if (!busy && dirty()) say(notes[+cable]); else if (notes.includes($('status').textContent)) say('');
 }
 function say(text, bad) { $('status').textContent = text; $('status').className = bad ? 'bad' : ''; }
 
@@ -542,7 +554,7 @@ async function choose() {
   let list; try { list = demo ? [new FakeG515()] : await navigator.hid.requestDevice({ filters: MODELS }); } catch (e) { return say(e.message, true); }
   if (list.length) { await run('Lese Tastatur …', () => open(list), 'Verbunden'); preview(); }
 }
-$('switch').onclick = choose;
+$('switch').onclick = $('tousb').onclick = choose;
 $('revert').onclick = () => run('Lese Tastatur …', read, 'Verworfen');
 $('save').onclick = () => {
   for (const k of ['idle', 'sleep']) if (!$(k).reportValidity()) return;

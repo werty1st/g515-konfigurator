@@ -26,6 +26,12 @@ Dieses Projekt gäbe es nicht ohne die Vorarbeit anderer, die das Protokoll der 
 2. Tastatur per USB-Kabel oder Bluetooth anschließen und „Tastatur verbinden“ klicken. Über Bluetooth braucht der Browser unter macOS die Freigabe „Eingabeüberwachung“ (Systemeinstellungen → Datenschutz & Sicherheit).
 3. Einstellen und „In Tastatur speichern“. Währenddessen die Verbindung nicht trennen.
 
+| Einstellung | USB | Bluetooth |
+| --- | --- | --- |
+| Tastenbelegung, eingebaute Effekte, Helligkeit, Energie, Backup | ✓ | ✓ |
+| Eigene Effekte und Farben einzelner Tasten **ansehen** | ✓ | ✓ (ruckelt) |
+| Eigene Effekte und Farben einzelner Tasten **speichern** | ✓ | nur per USB |
+
 Belegung und Licht liegen danach in der Tastatur und gelten an jedem Rechner. Vor jedem Speichern sichert der Browser den alten Zustand, unter „Backup“ lässt er sich zurückholen. Die Seite überträgt keine Daten ins Netz.
 
 Der LIGHTSPEED-Empfänger wird nicht unterstützt. Die Oberfläche startet in der Sprache des Browsers (Deutsch, Englisch, Französisch, Spanisch, Italienisch, Portugiesisch, Niederländisch, Polnisch), unten links lässt sie sich umstellen. Das Tastenbild zeigt immer das deutsche ISO-Layout.

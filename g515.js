@@ -54,7 +54,7 @@ class Hidpp {
     this.listener = e => this.received(e.reportId, new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength));
     device.addEventListener('inputreport', this.listener);
   }
-  close() { this.device.removeEventListener('inputreport', this.listener); }
+  close() { this.device.removeEventListener('inputreport', this.listener); this.pending?.reject(new Error('Tastatur getrennt')); }
   received(id, r) {
     const p = this.pending;
     if ((id !== 0x10 && id !== 0x11) || r[0] !== 0xFF) return;
@@ -74,8 +74,7 @@ class Hidpp {
         this.pending = { feature, fn: frame[2], resolve, reject };
         timer = setTimeout(() => reject(new Error('Keine Antwort von der Tastatur (schläft sie? Taste drücken und erneut versuchen)')), 3000);
       });
-      reply.catch(() => {}); // sendReport may fail first
-      await this.device.sendReport(0x11, frame);
+      this.device.sendReport(0x11, frame).catch(this.pending.reject); // not awaited: it may never finish once the keyboard is switched off
       return await reply;
     } finally { clearTimeout(timer); this.pending = null; }
   }

@@ -574,16 +574,30 @@ async function open(candidates) {
   try { await read(); } finally { if (state) applyDraft(); }
 }
 const MODELS = [0xC355, 0xB389, 0xC358].map(productId => ({ vendorId: 0x046D, productId })); // USB, Bluetooth, wired-only G515
+// Keyboards the browser may use already; the given model first, otherwise the cable.
+const known = async first => (await navigator.hid.getDevices()).filter(d => MODELS.some(m => m.productId === d.productId))
+  .sort((a, b) => (b.productId === first) - (a.productId === first) || (a.productId === 0xB389) - (b.productId === 0xB389));
+// Switched on or plugged in again. It reports several interfaces one after the other, so wait a moment.
+let back;
+function returned(d) {
+  clearTimeout(back);
+  back = setTimeout(async () => {
+    const list = device ? [] : await known(d.productId);
+    if (list.length && !device) await run('Lese Tastatur …', () => open(list), 'Verbunden');
+  }, 700);
+}
 $('connect').onclick = async () => {
   if (touched() && !await ask(T('Ungespeicherte Änderungen verwerfen?'))) return;
   if (device) return run('Lese Tastatur …', read, 'Gelesen');
   if (demo) return run('Lese Tastatur …', () => open([new FakeG515()]), 'Demo: es ist keine echte Tastatur verbunden');
-  return choose();
+  const list = await known(); // allowed before: no need to ask the browser again
+  return list.length ? run('Lese Tastatur …', () => open(list), 'Verbunden') : choose();
 };
 $('first').onclick = $('connect').onclick;
 async function choose() {
   let list; try { list = demo ? [new FakeG515()] : await navigator.hid.requestDevice({ filters: MODELS }); } catch (e) { return say(e.message, true); }
   if (list.length) { await run('Lese Tastatur …', () => open(list), 'Verbunden'); preview(); }
+  else if (!device) say(T('Keine Tastatur ausgewählt. Ist sie eingeschaltet?'), true);
 }
 // The keyboard talks over one connection at a time, chosen on the keyboard itself.
 $('switch').onclick = $('tousb').onclick = async () => { if (await ask(T('Zuerst an der Tastatur selbst umschalten: für USB das Kabel anschließen und auf USB stellen, für Bluetooth auf Bluetooth stellen. Der Knopf hier allein wechselt die Verbindung nicht. Danach „Fortfahren“ klicken und die G515 auswählen. Deine Änderungen bleiben erhalten.'))) await choose(); };
@@ -650,9 +664,9 @@ translate();
   else if (!navigator.hid) { $('nohid').hidden = false; $('connect').disabled = $('first').disabled = true; return; }
   else {
     navigator.hid.addEventListener('disconnect', e => gone(e.device));
-    const known = (await navigator.hid.getDevices()).filter(d => MODELS.some(m => m.productId === d.productId))
-      .sort((a, b) => (a.productId === 0xB389) - (b.productId === 0xB389)); // cable first
-    if (known.length) await run('Lese Tastatur …', () => open(known), 'Verbunden');
+    navigator.hid.addEventListener('connect', e => returned(e.device));
+    const list = await known();
+    if (list.length) await run('Lese Tastatur …', () => open(list), 'Verbunden');
   }
   render();
 })();

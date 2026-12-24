@@ -375,7 +375,6 @@ let wanted = null, pump = null, live = false, shownBrightness = null;
 function preview() {
   if (!state || state.problem || busy) return;
   const l = lighting(), on = $('live').checked, changed = JSON.stringify(l) !== JSON.stringify(JSON.parse(initial)[1]);
-  $('nolive').hidden = l.effect !== 0x18;
   wanted = { l: on && changed && l.effect !== 0x18 && l.effect in G.EFFECTS ? l : null, brightness: on ? +$('brightness').value : state.brightness };
   const h = hidpp; // may change or go away while this runs
   pump ??= (async () => {
@@ -423,6 +422,7 @@ function render() {
     : T('Ein Klick auf eine Taste macht daraus einen eigenen Effekt, in dem einzelne Tasten ihre Farbe behalten.') + (+$('effect').value === 0x17 ? ' ' + T('Auf Tastendruck reagieren kann nur Ripple selbst.') : '');
   const cable = needsCable() && dirty(); // the reason saving won't work right now
   const waiting = dirty() && !touched() && !!loadPending();
+  $('nolive').hidden = +$('effect').value !== 0x18;
   $('usbtag').hidden = !e.own; $('usbnote').className = cable || waiting ? 'now' : ''; $('tousb').hidden = !cable;
   $('usbtext').textContent = state && state.unknown && !dirty() ? T('In der Tastatur läuft ein eigener Effekt, den sie nicht zurückmelden kann. Das Bild zeigt ihn deshalb nur in Weiß. Er bleibt erhalten, solange du am Licht nichts änderst und speicherst.') : waiting && !cable ? T('Vorgemerkter Effekt ist bereit: „In Tastatur speichern“ überträgt ihn') : cable ? T('Du bist über Bluetooth verbunden: Diesen Effekt kannst du ansehen, in die Tastatur kommt er aber nur per USB-Kabel. Beim Speichern merkt ihn sich so lange der Browser, alles andere wird sofort gespeichert. Zum Übertragen Kabel anschließen, an der Tastatur auf USB umschalten, dann „Auf USB wechseln“ klicken.')
     : T('USB-Kabel nötig zum Speichern von: eigenen Effekten und Farben einzelner Tasten. Alles andere lässt sich auch über Bluetooth speichern.');
@@ -534,7 +534,7 @@ async function read() {
     : known[names.find(name => known[name])] || s.design; // in the keyboard but not in use: offered under "Eigener Effekt"
   $('effect').value = l.effect; if (l.effect === 0x0C) showDesign(); else periodRange(l.period);
   for (const k of ['color', 'color2', 'direction', 'dim', 'idle', 'sleep']) $(k).value = l[k];
-  $('keyson').checked = s.keysOn; $('nolive').hidden = l.effect !== 0x18;
+  $('keyson').checked = s.keysOn;
   $('l-brightness').hidden = s.brightness === null; $('brightness').value = s.brightness ?? 100;
   for (const k of ['startup', 'shutdown']) { $('l-' + k).hidden = s[k] === null; $(k).checked = !!s[k]; }
   if (l.effect === 0x0C && !s.unknown) s.own = { design: FX.canonical(design), picture: names[l.card] || undefined };

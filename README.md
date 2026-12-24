@@ -4,7 +4,7 @@
 
 **[Konfigurator öffnen](https://werty1st.github.io/g515-konfigurator/)** · [Demo ohne Tastatur](https://werty1st.github.io/g515-konfigurator/?demo)
 
-![Beleuchtung mit Regenbogen-Welle, Farbpaletten und aufblitzenden Tasten](docs/licht.png)
+![Beleuchtung mit Regenbogen-Welle und Farbpaletten](docs/licht.png)
 
 ## Aufgebaut auf
 
@@ -19,8 +19,6 @@ Dieses Projekt gäbe es nicht ohne die Vorarbeit anderer, die das Protokoll der 
 | **[OpenMouse-Project/keyboard-protocol](https://github.com/OpenMouse-Project/keyboard-protocol)** | Kodierung und Übertragung eigener Animationen | AGPL-3.0 |
 | **[theo-antonescu/logi-ghub-linux](https://github.com/theo-antonescu/logi-ghub-linux)** | Beschreibung der Effekt-Speicherplätze | GPL-2.0 |
 | **[itsNintu/g502x-onboard-rgb](https://github.com/itsNintu/g502x-onboard-rgb)** | Protokollnotizen zum Speichern von Effekten | MIT |
-
-Die Idee für die aufblitzenden Tasten stammt von [WLED](https://github.com/wled/WLED).
 
 ## Benutzen
 
@@ -42,7 +40,6 @@ Jede Taste außer Fn lässt sich mit Medienfunktionen, anderen Tasten, Kombinati
 
 - **Eingebaute Effekte:** Statisch, Atmen, Farbzyklus, Welle, Ripple, Pulsar Point.
 - **Eigene Effekte:** Fest, Farbverlauf, Welle, Farbwechsel, Atmen, Komet, Regen, Funkeln und Feuer, mit 16 Farbpaletten oder eigenen Farben, Richtung und Tempo.
-- **Aufblitzen:** Zufällige Tasten blitzen über jedem Muster auf und glühen kurz nach.
 - **Einzelne Tasten** behalten auf Wunsch eine feste Farbe, zum Beispiel Rot und Grün für Leiser und Lauter.
 
 Änderungen sind sofort live auf der Tastatur zu sehen, nur Pulsar Point nicht.

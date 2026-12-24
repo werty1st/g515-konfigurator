@@ -137,8 +137,6 @@
           <div id="palettes" role="group" aria-label="Farbpaletten"></div>
           <label id="l-background">Hintergrund <input type="color" id="background" value="#000000"></label>
           <label id="l-owndirection">Richtung <select id="owndirection"></select></label>
-          <label><span>Zufällige Tasten aufblitzen lassen <output id="o-sparkle"></output></span> <input type="range" id="sparkle" min="0" max="100" step="5"></label>
-          <label id="l-flash">Blitzfarbe <input type="color" id="flash"></label>
         </div>
         <label id="l-color2">Zweite Farbe <input type="color" id="color2"></label>
         <label id="l-period"><span>Dauer <output id="o-period"></output></span> <input type="range" id="period"></label>
@@ -273,7 +271,7 @@ function periodRange(value) {
   $('period').min = p[0]; $('period').max = p[1]; $('period').step = p[1] > 1000 ? 250 : 1; $('period').value = value ?? p[2];
 }
 // ---- own effects ----
-const BLANK = { pattern: 'solid', palette: ['#ffffff'], background: '#000000', direction: 'right', period: 5000, keys: {}, sparkle: 0, flash: '#ffffff' };
+const BLANK = { pattern: 'solid', palette: ['#ffffff'], background: '#000000', direction: 'right', period: 5000, keys: {} };
 let framesOf = '';
 function ownFrames() {
   const key = JSON.stringify(design);
@@ -294,7 +292,6 @@ function showDesign() {
   const p = FX.PATTERNS[design.pattern];
   $('pattern').value = design.pattern; $('background').value = design.background; $('owndirection').value = design.direction;
   $('l-background').hidden = !p.background; $('l-owndirection').hidden = !p.direction;
-  $('sparkle').value = design.sparkle || 0; $('flash').value = design.flash || '#ffffff'; $('l-flash').hidden = !design.sparkle;
   $('palettes').hidden = !!p.colors;
   for (const b of $('palettes').children) b.setAttribute('aria-pressed', String(FX.PALETTES[b.dataset.name]) === String(design.palette));
   periodRange(design.period);
@@ -319,8 +316,6 @@ for (const k in FX.PATTERNS) $('pattern').append(new Option(FX.PATTERNS[k].name,
 for (const k in FX.DIRECTIONS) $('owndirection').append(new Option(FX.DIRECTIONS[k], k));
 $('pattern').onchange = () => { const pattern = $('pattern').value; change({ pattern, ...(pattern === 'fire' ? { palette: FX.FIRE } : {}) }); };
 $('background').oninput = () => change({ background: $('background').value });
-$('sparkle').oninput = () => change({ sparkle: +$('sparkle').value, flash: $('flash').value });
-$('flash').oninput = () => change({ flash: $('flash').value });
 $('owndirection').onchange = () => change({ direction: $('owndirection').value });
 function brush(usage) {
   makeOwn();
@@ -414,8 +409,8 @@ function render() {
   const e = G.EFFECTS[$('effect').value] || {}, p = +$('period').value;
   for (const k of ['color', 'color2', 'period', 'direction']) $('l-' + k).hidden = !e[k];
   $('own').hidden = !e.own; $('clearcolors').hidden = !e.own || !Object.keys(design.keys).length;
-  if (e.own) { $('l-period').hidden = FX.isStill(design); $('o-sparkle').value = design.sparkle ? design.sparkle + ' %' : T('aus'); }
-  $('hint-own').textContent = e.own ? (device && device.productId === 0xB389 && !FX.isStill(design) ? T('Über Bluetooth ruckelt die Live-Vorschau, per USB-Kabel läuft sie flüssiger. Gespeichert spielt die Tastatur den Effekt selbst ab.') : '')
+  if (e.own) $('l-period').hidden = !!FX.PATTERNS[design.pattern].still;
+  $('hint-own').textContent = e.own ? (device && device.productId === 0xB389 && !FX.PATTERNS[design.pattern].still ? T('Über Bluetooth ruckelt die Live-Vorschau, per USB-Kabel läuft sie flüssiger. Gespeichert spielt die Tastatur den Effekt selbst ab.') : '')
     : T('Ein Klick auf eine Taste macht daraus einen eigenen Effekt, in dem einzelne Tasten ihre Farbe behalten.') + (+$('effect').value === 0x17 ? ' ' + T('Auf Tastendruck reagieren kann nur Ripple selbst.') : '');
   $('o-period').value = p >= 1000 ? (p / 1000).toLocaleString(LANG.current) + ' s' : p + ' ms';
   $('o-dim').value = $('dim').value + ' %'; $('o-brightness').value = $('brightness').value + ' %';

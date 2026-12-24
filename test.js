@@ -93,8 +93,8 @@ const open = async files => { const d = new Fake(files), h = new G.Hidpp(d); ret
   const layout = {}; Object.keys(G.CID).filter(u => +u !== 0x31).forEach((u, i) => { layout[u] = [i % 17 / 16, Math.floor(i / 17) / 5]; }); layout[0xE7] = [.7, 1];
   const design = { pattern: 'solid', palette: ['#101010'], background: '#000000', direction: 'right', period: 5000, keys: { 0x46: '#ffff00', 0x47: '#ff0000', 0x48: '#00ff00' } };
   const own = d => ({ ...G.decodeLighting(G.unhex(PLAIN[8])), effect: 0x0C, dim: 50, design: d, ...FX.animate(d, layout) });
-  for (const pattern in FX.PATTERNS) for (const direction in FX.DIRECTIONS) for (const period of [1000, 20000]) for (const sparkle of [0, 100]) {
-    const l = own({ ...design, pattern, direction, period, sparkle, flash: '#ffffff', palette: FX.RAINBOW }), body = Buffer.concat(G.encodePicture(l).slice(1, -1)), zones = {};
+  for (const pattern in FX.PATTERNS) for (const direction in FX.DIRECTIONS) for (const period of [1000, 20000]) {
+    const l = own({ ...design, pattern, direction, period, palette: FX.RAINBOW }), body = Buffer.concat(G.encodePicture(l).slice(1, -1)), zones = {};
     let at = 0x3B, n = 0;
     for (; body[at] !== 255; at += 17) {
       const p = [...body.subarray(at + 1, at + 17)];
@@ -105,12 +105,6 @@ const open = async files => { const d = new Fake(files), h = new G.Hidpp(d); ret
     assert.equal(n, l.frames.length); assert(at <= 0x3000);
     assert(l.frames.every(f => f[67] === 0xFFFF00 && f[68] === 0xFF0000 && f[69] === 0x00FF00), pattern);
     if (!FX.PATTERNS[pattern].still) { assert(n >= 16, `${pattern} ${direction}: ${n} frames`); assert(Math.abs(l.ms * n - period) < period * .05); }
-  }
-  // Flashes: random keys turn fully white and fade, the pattern below still moves in at least 12 steps, set keys stay.
-  for (const palette of Object.values(FX.PALETTES)) {
-    const { frames, ms } = own({ ...design, pattern: 'wave', palette, sparkle: 50, flash: '#ffffff' }), white = new Set(), steps = new Set();
-    for (const f of frames) { for (const z in f) if (f[z] === 0xFFFFFF) white.add(z); steps.add(JSON.stringify(Object.values(f).slice(0, 8))); }
-    assert(white.size > 10 && ms < 100 && steps.size >= 12, `${palette}: ${white.size} ${ms} ${steps.size}`);
   }
   ({ d, h, s } = await open(PLAIN));
   const l = own({ ...design, pattern: 'wave', palette: FX.RAINBOW });

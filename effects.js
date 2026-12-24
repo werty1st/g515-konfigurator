@@ -1,6 +1,5 @@
 // Own effects: a design becomes looping frames, one colour per key, shown live or stored as a picture in the keyboard. No DOM, no device.
-// design: { pattern, palette: ['#rrggbb', ...], background, direction, period (ms), keys: { usage: '#rrggbb' },
-//   sparkle: 0 to 100, how many random keys flash on top of the pattern, flash: '#rrggbb' }
+// design: { pattern, palette: ['#rrggbb', ...], background, direction, period (ms), keys: { usage: '#rrggbb' } }
 // layout: { usage: [x, y] }, both 0 to 1.
 (function (root) {
 'use strict';
@@ -35,7 +34,7 @@ const PALETTES = {
   Bonbon: ['#ff50a0', '#ffa040', '#ffff60', '#50ffb0', '#60a0ff', '#c070ff'],
 };
 const RAINBOW = PALETTES.Regenbogen, FIRE = PALETTES.Feuer;
-const RECORDS = 719, MAX_FRAMES = 64, MIN_MS = 33, AFTERGLOW = 400; // what one stored picture holds
+const RECORDS = 719, MAX_FRAMES = 64, MIN_MS = 33; // what one stored picture holds
 
 const parse = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -81,13 +80,11 @@ function colorAt(d, colors, back, key, pos, t) {
   }
 }
 const zoneOf = usage => usage >= 0xE0 ? usage - 0x78 : usage - 3;
-// glow: { usage: 0 to 1 }, how much of the flash colour is on top right now.
-function frame(d, layout, t, glow = {}) {
+function frame(d, layout, t) {
   const colors = d.palette.map(parse), back = parse(d.background), zones = {};
   for (const usage in layout) {
     // Steps of 5 are not visible and keep the picture small.
-    const base = () => { const c = colorAt(d, colors, back, +usage, layout[usage], t); return glow[usage] ? mix(c, parse(d.flash), glow[usage]) : c; };
-    const c = d.keys[usage] ? parse(d.keys[usage]) : base().map(v => Math.min(255, Math.round(v / 5) * 5));
+    const c = d.keys[usage] ? parse(d.keys[usage]) : colorAt(d, colors, back, +usage, layout[usage], t).map(v => Math.min(255, Math.round(v / 5) * 5));
     zones[zoneOf(usage)] = c[0] << 16 | c[1] << 8 | c[2];
   }
   return zones;
@@ -105,33 +102,15 @@ function commands(before, after) {
   for (let i = 0; i < single.length; i += 4) out.push([1, single.slice(i, i + 4).flat()]);
   return out;
 }
-// Random keys light up at once and fade; the same ones on every loop. Returns the glow of each of the n frames.
-function flashes(d, layout, n) {
-  const usages = Object.keys(layout).filter(u => !d.keys[u]), glows = Array.from({ length: n }, () => ({}));
-  const count = usages.length && Math.max(1, Math.round(d.sparkle / 100 * Math.min(100, d.period / 50))), length = Math.max(1, Math.round(AFTERGLOW * n / d.period));
-  for (let i = 0; i < count; i++) {
-    const usage = usages[Math.floor(chance(i, 4) * usages.length)], start = Math.floor((i + chance(i, 5)) / count * n);
-    for (let age = 0; age < length; age++) { const g = glows[(start + age) % n]; g[usage] = Math.max(g[usage] || 0, 1 - age / length); }
-  }
-  return glows;
-}
-const isStill = d => !!PATTERNS[d.pattern].still && !d.sparkle;
 const sizeOf = frames => frames.reduce((sum, f, i) => sum + commands(i ? frames[i - 1] : {}, f).length + 1, 0);
 // As many frames as the time and one stored picture allow.
 function animate(d, layout) {
-  if (isStill(d)) return { ms: 100, frames: [frame(d, layout, 0)] };
-  const most = Math.min(MAX_FRAMES, Math.floor(d.period / MIN_MS));
-  // Flashes need short frames but little space: keep those and let the pattern below move only on every k-th.
-  if (d.sparkle) for (let k = 1; k <= most; k++) {
-    const n = Math.floor(most / k) * k, glows = flashes(d, layout, n);
-    const frames = glows.map((glow, i) => frame(d, layout, Math.floor(i / k) * k / n, glow));
-    if (sizeOf(frames) <= RECORDS) return { ms: Math.round(d.period / n), frames };
-  }
-  for (let n = most; n > 1; n--) {
+  if (PATTERNS[d.pattern].still) return { ms: 100, frames: [frame(d, layout, 0)] };
+  for (let n = Math.min(MAX_FRAMES, Math.floor(d.period / MIN_MS)); n > 1; n--) {
     const frames = Array.from({ length: n }, (_, i) => frame(d, layout, i / n));
     if (sizeOf(frames) <= RECORDS) return { ms: Math.round(d.period / n), frames };
   }
   throw new Error('Effekt passt nicht in den Speicher');
 }
-root.FX = { PATTERNS, DIRECTIONS, PALETTES, isStill, RAINBOW, FIRE, RECORDS, commands, animate };
+root.FX = { PATTERNS, DIRECTIONS, PALETTES, RAINBOW, FIRE, RECORDS, commands, animate };
 })(globalThis);

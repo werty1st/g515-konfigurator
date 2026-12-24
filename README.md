@@ -22,7 +22,7 @@ Dieses Projekt gäbe es nicht ohne die Vorarbeit anderer, die das Protokoll der 
 
 ## Benutzen
 
-1. [Seite](https://werty1st.github.io/g515-konfigurator/) in Chrome oder Edge öffnen. Safari und Firefox können kein WebHID. Wer mag, installiert sie über das Symbol in der Adressleiste als eigene App.
+1. [Seite](https://werty1st.github.io/g515-konfigurator/) in Chrome oder Edge öffnen. Safari und Firefox können kein WebHID. Wer mag, installiert sie über das Symbol in der Adressleiste als eigene App; nach dem ersten Öffnen startet sie auch ohne Internet.
 2. Tastatur per USB-Kabel oder Bluetooth anschließen und „Tastatur verbinden“ klicken. Über Bluetooth braucht der Browser unter macOS die Freigabe „Eingabeüberwachung“ (Systemeinstellungen → Datenschutz & Sicherheit).
 3. Einstellen und „In Tastatur speichern“. Währenddessen die Verbindung nicht trennen.
 

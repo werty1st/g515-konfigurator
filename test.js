@@ -12,6 +12,15 @@ const key = (slot, usage, mod) => G.makeRecord(slot, [0x80, 2, 0, usage], mod);
 const media = (slot, usage) => G.makeRecord(slot, [0x80, 3, 0, usage]);
 const open = async files => { const d = new Fake(files), h = new G.Hidpp(d); return { d, h, s: await G.readState(h) }; };
 
+// Everything the page loads is kept for the offline start and gets published.
+{
+  const fs = require('node:fs'), read = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
+  const kept = [...read('sw.js').match(/FILES = \[(.*?)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  const published = read('.github/workflows/pages.yml').match(/cp (.*) _site/)[1].split(' ');
+  for (const [, f] of read('index.html').matchAll(/<(?:script src|link rel="\w+" href)="([^"]+)"/g)) assert(kept.includes(f), f);
+  for (const f of ['sw.js', 'index.html', ...kept.slice(1)]) assert(published.includes(f) && fs.existsSync(__dirname + '/' + f), f);
+}
+
 // Every German text in the code and the page has its translations.
 {
   require('./lang.js');

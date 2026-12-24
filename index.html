@@ -656,5 +656,6 @@ translate();
   }
   render();
 })();
+if (location.protocol !== 'file:') navigator.serviceWorker?.register('sw.js').catch(() => {}); // offline start, not essential
 </script>
 </html>

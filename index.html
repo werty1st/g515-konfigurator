@@ -421,7 +421,7 @@ function render() {
     : T('Ein Klick auf eine Taste macht daraus einen eigenen Effekt, in dem einzelne Tasten ihre Farbe behalten.') + (+$('effect').value === 0x17 ? ' ' + T('Auf Tastendruck reagieren kann nur Ripple selbst.') : '');
   const cable = needsCable() && dirty(); // the reason saving won't work right now
   $('usbtag').hidden = !e.own; $('usbnote').className = cable ? 'now' : ''; $('tousb').hidden = !cable;
-  $('usbtext').textContent = cable ? T('Du bist über Bluetooth verbunden: Diesen Effekt kannst du ansehen, aber nicht speichern. USB-Kabel anschließen, „Auf USB wechseln“ klicken und die G515 auswählen. Deine Änderungen bleiben erhalten.')
+  $('usbtext').textContent = cable ? T('Du bist über Bluetooth verbunden: Diesen Effekt kannst du ansehen, aber nicht speichern. USB-Kabel anschließen, an der Tastatur auf USB umschalten, dann „Auf USB wechseln“ klicken. Deine Änderungen bleiben erhalten.')
     : T('USB-Kabel nötig zum Speichern von: eigenen Effekten und Farben einzelner Tasten. Alles andere lässt sich auch über Bluetooth speichern.');
   $('o-period').value = p >= 1000 ? (p / 1000).toLocaleString(LANG.current) + ' s' : p + ' ms';
   $('o-dim').value = $('dim').value + ' %'; $('o-brightness').value = $('brightness').value + ' %';
@@ -554,7 +554,8 @@ async function choose() {
   let list; try { list = demo ? [new FakeG515()] : await navigator.hid.requestDevice({ filters: MODELS }); } catch (e) { return say(e.message, true); }
   if (list.length) { await run('Lese Tastatur …', () => open(list), 'Verbunden'); preview(); }
 }
-$('switch').onclick = $('tousb').onclick = choose;
+// The keyboard talks over one connection at a time, chosen on the keyboard itself.
+$('switch').onclick = $('tousb').onclick = async () => { if (await ask(T('Zuerst an der Tastatur selbst umschalten: für USB das Kabel anschließen und auf USB stellen, für Bluetooth auf Bluetooth stellen. Der Knopf hier allein wechselt die Verbindung nicht. Danach „Fortfahren“ klicken und die G515 auswählen. Deine Änderungen bleiben erhalten.'))) await choose(); };
 $('revert').onclick = () => run('Lese Tastatur …', read, 'Verworfen');
 $('save').onclick = () => {
   for (const k of ['idle', 'sleep']) if (!$(k).reportValidity()) return;
@@ -566,7 +567,7 @@ $('save').onclick = () => {
       Object.assign(now, FX.animate(now.design, LAYOUT));
       const name = G.pictureName(now);
       if (!(state.pictures || []).includes(name)) {
-        if (device.productId === 0xB389) throw new Error('Eigene Effekte lassen sich nur per USB-Kabel speichern: Kabel anschließen, links „USB / Bluetooth wechseln“ klicken, G515 auswählen, nochmal speichern');
+        if (device.productId === 0xB389) throw new Error('Eigene Effekte lassen sich nur per USB-Kabel speichern: Kabel anschließen, an der Tastatur auf USB umschalten, links „USB / Bluetooth wechseln“ klicken, G515 auswählen, nochmal speichern');
         localStorage.setItem(COLORS, JSON.stringify({ ...loadColors(), [name]: now.design, '': now.design })); // '': see readPictures
         await stopLive();
       }

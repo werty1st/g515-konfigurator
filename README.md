@@ -26,6 +26,8 @@ Dieses Projekt gäbe es nicht ohne die Vorarbeit anderer, die das Protokoll der 
 2. Tastatur per USB-Kabel oder Bluetooth anschließen und „Tastatur verbinden“ klicken. Über Bluetooth braucht der Browser unter macOS die Freigabe „Eingabeüberwachung“ (Systemeinstellungen → Datenschutz & Sicherheit).
 3. Einstellen und „In Tastatur speichern“. Währenddessen die Verbindung nicht trennen.
 
+**Zwischen USB und Bluetooth wechseln:** zuerst an der Tastatur selbst umschalten (für USB auch das Kabel anschließen), dann auf der Seite „USB / Bluetooth wechseln“ klicken und die G515 auswählen. Der Knopf auf der Seite allein ändert die Verbindung nicht.
+
 | Einstellung | USB | Bluetooth |
 | --- | --- | --- |
 | Tastenbelegung, eingebaute Effekte, Helligkeit, Energie, Backup | ✓ | ✓ |

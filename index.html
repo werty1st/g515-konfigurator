@@ -595,9 +595,11 @@ $('connect').onclick = async () => {
 };
 $('first').onclick = $('connect').onclick;
 async function choose() {
+  const app = matchMedia('(display-mode: standalone)').matches;
+  if (app) say(T('Erscheint kein Auswahlfenster? Dann die Seite einmal im normalen Browserfenster öffnen und dort verbinden. Danach geht es auch hier.'), true); // Vivaldi doesn't show the chooser in an installed app's window
   let list; try { list = demo ? [new FakeG515()] : await navigator.hid.requestDevice({ filters: MODELS }); } catch (e) { return say(e.message, true); }
   if (list.length) { await run('Lese Tastatur …', () => open(list), 'Verbunden'); preview(); }
-  else if (!device) say(T('Keine Tastatur ausgewählt. Ist sie eingeschaltet?'), true);
+  else if (!device && !app) say(T('Keine Tastatur ausgewählt. Ist sie eingeschaltet?'), true);
 }
 // The keyboard talks over one connection at a time, chosen on the keyboard itself.
 $('switch').onclick = $('tousb').onclick = async () => { if (await ask(T('Zuerst an der Tastatur selbst umschalten: für USB das Kabel anschließen und auf USB stellen, für Bluetooth auf Bluetooth stellen. Der Knopf hier allein wechselt die Verbindung nicht. Danach „Fortfahren“ klicken und die G515 auswählen. Deine Änderungen bleiben erhalten.'))) await choose(); };

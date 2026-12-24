@@ -53,8 +53,11 @@
   #keys.lit:is(.e21, .e22) button { --g: hsl(var(--h) 100% 58%); animation: hue var(--t) infinite linear; }
   #keys.lit.e22 button { animation-delay: calc(var(--at) * -1 * var(--t)); }
   @keyframes breathe { 50% { color: #5d5c59; box-shadow: inset 0 1px #ffffff0f; } }
+  .reading:disabled { opacity: .8; cursor: progress; }
+  .reading::before { content: ''; display: inline-block; width: .85em; height: .85em; margin-right: .6em; vertical-align: -.1em; border: 2px solid; border-right-color: #0000; border-radius: 50%; animation: turn .8s linear infinite; }
+  @keyframes turn { to { rotate: 1turn; } }
   @keyframes hue { to { --h: 360; } }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } #keys button { animation-play-state: paused !important; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } #keys button { animation-play-state: paused !important; } .reading::before { animation: none; } }
 
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1.1rem; }
   label { display: inline-flex; align-items: center; gap: .6rem; }
@@ -458,7 +461,9 @@ function render() {
   if (state) paint();
   for (const e of document.querySelectorAll('input[type=range]')) e.style.setProperty('--p', (e.value - e.min) / (e.max - e.min) * 100 + '%');
   $('link').className = device ? 'on' : ''; $('device').textContent = device ? device.productName : T('G515 Konfigurator');
-  $('link').textContent = !device ? T('Nicht verbunden') : demo ? 'Demo' : device.productId === 0xB389 ? 'Bluetooth' : 'USB'; $('connect').textContent = T(device ? 'Neu einlesen' : 'Tastatur verbinden');
+  $('link').textContent = !device ? T('Nicht verbunden') : demo ? 'Demo' : device.productId === 0xB389 ? 'Bluetooth' : 'USB'; 
+  const reading = busy && !state;
+  for (const b of [$('connect'), $('first')]) { b.classList.toggle('reading', reading); b.textContent = T(reading ? 'Lese Tastatur …' : device ? 'Neu einlesen' : 'Tastatur verbinden'); }
   $('save').disabled = $('revert').disabled = busy || !dirty();
   const notes = [T('Ungespeicherte Änderungen'), T('Ungespeicherte Änderungen, eigener Effekt braucht USB'), T('Eigener Effekt ist im Browser vorgemerkt und wartet auf das USB-Kabel'), T('Vorgemerkter Effekt ist bereit: „In Tastatur speichern“ überträgt ihn')];
   if (!busy && dirty()) say(notes[waiting ? cable ? 2 : 3 : +cable]); else if (notes.includes($('status').textContent)) say('');
@@ -578,13 +583,14 @@ const MODELS = [0xC355, 0xB389, 0xC358].map(productId => ({ vendorId: 0x046D, pr
 const known = async first => (await navigator.hid.getDevices()).filter(d => MODELS.some(m => m.productId === d.productId))
   .sort((a, b) => (b.productId === first) - (a.productId === first) || (a.productId === 0xB389) - (b.productId === 0xB389));
 // Switched on or plugged in again. It reports several interfaces one after the other, so wait a moment.
-let back;
 function returned(d) {
-  clearTimeout(back);
-  back = setTimeout(async () => {
-    const list = device ? [] : await known(d.productId);
-    if (list.length && !device) await run('Lese Tastatur …', () => open(list), 'Verbunden');
-  }, 700);
+  if (device || !MODELS.some(m => m.productId === d.productId)) return;
+  return run('Lese Tastatur …', async () => {
+    await new Promise(r => setTimeout(r, 700));
+    const list = await known(d.productId);
+    if (!list.length) throw new Error('Tastatur getrennt');
+    await open(list);
+  }, 'Verbunden');
 }
 $('connect').onclick = async () => {
   if (touched() && !await ask(T('Ungespeicherte Änderungen verwerfen?'))) return;

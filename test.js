@@ -116,6 +116,7 @@ const open = async files => { const d = new Fake(files), h = new G.Hidpp(d); ret
   assert.deepEqual(d.pictures, [null, null]); d.failPacket = 0;
   l.card = await G.storePicture(h, s, l);
   await G.save(h, s, [], l);
+  assert.equal((await G.readState(h)).pictures[0], ''); d.restart();
   s = await G.readState(h);
   assert.deepEqual([s.problem, s.lighting.effect, s.lighting.card, s.lighting.dim, s.pictures[0]], [null, 0x0C, 0, 50, G.pictureName(l)]);
   const count = l.frames.length.toString(16).padStart(4, '0').toUpperCase(), ms = l.ms.toString(16).padStart(4, '0').toUpperCase();

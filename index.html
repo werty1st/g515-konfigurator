@@ -492,9 +492,10 @@ async function read() {
   state = null;
   const s = await G.readState(hidpp);
   state = s; records = s.records.slice();
-  const l = s.lighting, stored = l.effect === 0x0C && loadColors()[(s.pictures || [])[l.card]];
-  design = stored && stored.pattern ? stored : l.effect === 0x0C ? { ...BLANK, palette: [stored ? stored.color : '#ffffff'], keys: stored ? stored.keys : {} } : null;
-  $('effect').value = l.effect; if (design) showDesign(); else periodRange(l.period);
+  const l = s.lighting, known = loadColors(), stored = l.effect === 0x0C && known[(s.pictures || [])[l.card]];
+  design = stored && stored.pattern ? stored : l.effect === 0x0C ? { ...BLANK, palette: [stored ? stored.color : '#ffffff'], keys: stored ? stored.keys : {} }
+    : known[(s.pictures || []).find(name => known[name])] || null; // in the keyboard but not in use: offered under "Eigener Effekt"
+  $('effect').value = l.effect; if (l.effect === 0x0C) showDesign(); else periodRange(l.period);
   for (const k of ['color', 'color2', 'direction', 'dim', 'idle', 'sleep']) $(k).value = l[k];
   $('keyson').checked = s.keysOn; $('nolive').hidden = l.effect !== 0x18;
   $('l-brightness').hidden = s.brightness === null; $('brightness').value = s.brightness ?? 100;
@@ -555,7 +556,7 @@ $('save').onclick = () => {
       if (!(state.pictures || []).includes(name)) {
         if (device.productId === 0xB389) throw new Error('Eigene Effekte lassen sich nur per USB-Kabel speichern: Kabel anschließen, links „USB / Bluetooth wechseln“ klicken, G515 auswählen, nochmal speichern');
         if (!await ask(T('Eigenen Effekt dauerhaft speichern? Der Weg ist von G HUB an anderen Logitech-Geräten abgeschaut und an der G515 noch ungetestet. Er nutzt die Schnittstelle, über die auch Firmware-Updates laufen, schreibt aber nur in den Lichtspeicher. Ein Restrisiko bleibt. Kabel bis zum Ende nicht ziehen.'))) throw new Error('Nicht gespeichert');
-        localStorage.setItem(COLORS, JSON.stringify({ ...loadColors(), [name]: now.design }));
+        localStorage.setItem(COLORS, JSON.stringify({ ...loadColors(), [name]: now.design, '': now.design })); // '': see readPictures
         await stopLive();
       }
       now.card = await G.storePicture(hidpp, state, now, p => say(T('Übertrage Farben … {0} %, Kabel nicht ziehen', Math.round(p * 100))));
@@ -592,7 +593,7 @@ function translate() {
   document.documentElement.lang = LANG.current; document.title = T('G515 Konfigurator');
   for (const [put, text, end] of PLACES) put(T(text) + end);
   if (state) listBackups();
-  if (design) { $('palette').dataset.pattern = ''; showDesign(); }
+  $('palette').dataset.pattern = ''; if (+$('effect').value === 0x0C && design) showDesign();
 }
 for (const l in LANG.LANGUAGES) $('lang').append(new Option(LANG.LANGUAGES[l], l));
 $('lang').value = LANG.current;

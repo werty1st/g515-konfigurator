@@ -346,6 +346,7 @@ async function lightStores(h) {
   return found;
 }
 // The names in the two places, null for an empty one; null if the keyboard has none.
+// '' is a complete picture without a name: a G515 reports a new one's name only after it was restarted.
 async function readPictures(h) {
   if (!await h.has(0x00D0) || !await h.has(0x8071) || !await h.has(0x0003)) return null;
   try {
@@ -353,10 +354,11 @@ async function readPictures(h) {
     if (u16(await h.feature(0x8071, 0, [0xFF, 0, 0]), 2) !== 0x0C) return null;
     const names = [];
     for (const place of [0, 1]) {
-      const b = [];
+      const b = [], valid = (await h.feature(0x8071, 0, [0xFF, 0, 1, place, 0]))[5] === 1;
       for (const page of [4, 5, 6]) b.push(...(await h.feature(0x8071, 0, [0xFF, 0, 1, place, page])).slice(5));
       const end = b.findIndex(x => !x || x === 0xFF);
-      names.push(String.fromCharCode(...b.slice(0, end < 0 ? 32 : end)) || null);
+      const name = String.fromCharCode(...b.slice(0, end < 0 ? 32 : end));
+      names.push(name && (valid || !name.startsWith('web-')) ? name : valid ? '' : null); // our own unfinished one counts as empty
     }
     return names;
   } catch (e) { if (e.code) return null; throw e; }
@@ -368,7 +370,7 @@ async function storePicture(h, s, l, progress = () => {}) {
   if (!s.pictures) throw new Error('Diese Tastatur kann keine Tastenfarben speichern');
   const p = s.files[USER_PROFILE] || s.factoryProfile;
   const used = [0, 1, 2, 3].map(i => RECORDS + i * RECORD).filter(at => p[at] === 0x0C).map(at => p[at + 1]);
-  const stores = await lightStores(h), ours = [0, 1].filter(i => i < stores.length && (s.pictures[i] === null || s.pictures[i].startsWith('web-')));
+  const stores = await lightStores(h), ours = [0, 1].filter(i => i < stores.length && (!s.pictures[i] || s.pictures[i].startsWith('web-')));
   const place = ours.find(i => s.pictures[i] === null) ?? ours.find(i => !used.includes(i)) ?? ours[0];
   if (place === undefined) throw new Error('Im Effektspeicher liegen fremde Effekte, es wird nichts überschrieben');
   // Every reply holds the packet's number and a status: 1 go on, 2 complete, 3 wait for the keyboard's own message with the result.
@@ -394,10 +396,10 @@ async function storePicture(h, s, l, progress = () => {}) {
       progress(n / packets.length);
     }
   } finally { h.onEvent = null; }
-  const after = await readPictures(h), at = after ? after.indexOf(name) : -1;
-  if (at < 0) throw new Error('Tastatur meldet die gespeicherten Farben nicht zurück');
-  s.pictures = after;
-  return at;
+  const after = await readPictures(h);
+  if (!after || after[place] !== name && after[place] !== '') throw new Error('Tastatur meldet die gespeicherten Farben nicht zurück');
+  after[place] = name; s.pictures = after;
+  return place;
 }
 
 // ---- backup ----

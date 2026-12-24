@@ -16,6 +16,7 @@ class FakeG515 {
     this.parts = [1, 5, 0, 8]; this.brightness = 20; this.zones = {}; this.pictures = [null, null]; this.packets = null; this.failPacket = 0; this.keysOn = 0; this.mode = 3; this.live = null; this.power = { 0x01: 1, 0x40: 1 }; this.commits = 0; this.failAfter = Infinity;
     this.buffer = new Uint8Array(); this.fill = 0; this.active = 1; this.listeners = new Set(); this.productName = 'G515 (Demo)'; this.opened = true;
   }
+  restart() { for (const p of this.pictures) if (p) p.fresh = false; } // only then are the names of new pictures reported
   async open() {} async close() {}
   addEventListener(_, f) { this.listeners.add(f); }
   removeEventListener(_, f) { this.listeners.delete(f); }
@@ -41,7 +42,8 @@ class FakeG515 {
     if (feature === INDEX[0x1B05]) { if (fn === 1 && p[0]) this.keysOn = p[1]; return [this.keysOn]; }
     if (feature === INDEX[0x8071] && fn === 0 && p[0] === 0xFF) {
       if (!p[2]) return [0xFF, p[1], 0, [0x0C, 0x13, 0x16, 0x17, 0x18, 0x19][p[1]]];
-      const name = this.pictures[p[3]] ? this.pictures[p[3]].slice(0, 33) : new Uint8Array(33).fill(255);
+      const picture = this.pictures[p[3]], name = !picture ? new Uint8Array(33).fill(255) : picture.fresh ? new Uint8Array(33) : picture.slice(0, 33);
+      if (p[4] < 4) return [0xFF, 0, 1, 0, 0, picture ? 1 : 0];
       return [0xFF, 0, 1, 0, 0, ...name.slice(11 * (p[4] - 4), 11 * (p[4] - 3))];
     }
     if (feature === INDEX[0x8081]) {
@@ -60,7 +62,7 @@ class FakeG515 {
       }
       const count = this.packets.push(p.slice(0, 16)), first = this.packets[0], last = count === (first[7] << 8 | first[8]) / 16 + 2;
       if (count % 4 !== fn || count === this.failPacket) { this.packets = null; return [0, 0, count >> 8, count & 255, 0x98]; }
-      if (last) { this.pictures[this.place] = Uint8Array.from(this.packets.slice(1, -1).flatMap(x => [...x])); this.packets = null; }
+      if (last) { this.pictures[this.place] = Uint8Array.from(this.packets.slice(1, -1).flatMap(x => [...x])); this.pictures[this.place].fresh = true; this.packets = null; }
       if (count === 100) return this.later(feature, count, 0x83);
       return [0, 0, count >> 8, count & 255, last ? 2 : 1];
     }

@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G515 Konfigurator</title>
+<link rel="icon" href="data:,">
+<style>
+  @property --h { syntax: '<number>'; inherits: false; initial-value: 0; }
+  :root { color-scheme: light dark;
+    --bg: light-dark(#f4f3f1, #0f1012); --side: light-dark(#eceae7, #0b0c0d); --card: light-dark(#fff, #16171a); --field: light-dark(#efedea, #212327); --hover: light-dark(#e5e2de, #2a2d32);
+    --line: light-dark(#0000001a, #ffffff12); --text: light-dark(#1c1b1a, #ecebe8); --dim: light-dark(#6a6762, #94928d);
+    --accent: light-dark(#2a6f6a, #7cc4bb); --on: light-dark(#fff, #0b1615); --bad: light-dark(#a8382c, #f0998c); --ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; grid-template: 1fr auto / 236px minmax(0, 1fr); background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  aside { grid-row: 1 / 3; background: var(--side); border-right: 1px solid var(--line); padding: 1.9rem 1rem 1.2rem; display: flex; flex-direction: column; gap: .6rem; position: sticky; top: 0; height: 100vh; }
+  #who { padding: 0 .8rem 1.4rem; } #who b { display: block; font-size: .98rem; font-weight: 600; letter-spacing: -.01em; }
+  #who small { color: var(--dim); font-size: .8rem; display: flex; align-items: center; gap: .45rem; margin-top: .15rem; }
+  #who small::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--dim); } #who small.on::before { background: var(--accent); }
+  nav { display: grid; gap: 2px; } aside #connect { margin-top: auto; }
+  nav button { display: flex; align-items: center; gap: .75rem; text-align: left; background: none; color: var(--dim); padding: .58rem .8rem; }
+  nav svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  nav button:hover:not(:disabled) { color: var(--text); background: none; } nav [aria-current=true] { background: light-dark(#fff, #212327) !important; box-shadow: 0 1px 2px light-dark(#0000001f, #0000); color: var(--text); }
+  nav [aria-current=true] svg { color: var(--accent); }
+  main { padding: 2.6rem 3rem 3rem; max-width: 1180px; width: 100%; min-width: 0; margin: 0 auto; }
+  h1 { font: 600 1.75rem/1.2 -apple-system, "SF Pro Display", system-ui, sans-serif; letter-spacing: -.022em; margin: 0; } h2 { font-size: 1rem; font-weight: 600; margin: 0 0 .6rem; }
+  #sub { color: var(--dim); margin: .4rem 0 1.8rem; max-width: 62ch; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 1.3rem 1.5rem; margin-bottom: 1.2rem; min-width: 0; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  button, select, input { font: inherit; }
+  button, select, .button { padding: .5rem 1rem; border: 0; border-radius: 9px; background: var(--field); color: inherit; transition: background .15s, color .15s, opacity .15s; }
+  button, .button { cursor: pointer; } button:hover:not(:disabled), select:hover, .button:hover { background: var(--hover); } button:disabled, select:disabled { opacity: .4; cursor: default; }
+  select { appearance: none; padding-right: 2.2rem; background-image: linear-gradient(45deg, #0000 50%, var(--dim) 50%), linear-gradient(-45deg, #0000 50%, var(--dim) 50%); background-size: 5px 5px; background-position: right 1.15rem center, right .9rem center; background-repeat: no-repeat; }
+  .primary, .primary:hover:not(:disabled) { background: var(--accent); color: var(--on); font-weight: 600; } .primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .quiet { background: none; color: var(--dim); }
+  :focus-visible, .button:focus-within { outline: 0; box-shadow: var(--ring) !important; }
+
+  .scroll { overflow-x: auto; border-radius: 18px; padding: 20px; margin-bottom: 1.2rem; background: linear-gradient(#1b1c1f, #131416); box-shadow: inset 0 1px #ffffff14, inset 0 0 0 1px #ffffff0a, 0 18px 40px -22px #000c; }
+  #keys { display: grid; grid-template-columns: repeat(73, 1fr); grid-template-rows: 2.75rem .55rem repeat(5, 2.75rem); gap: 5px; min-width: 780px; }
+  #keys button { padding: 2px; min-width: 0; overflow: hidden; font-size: .74rem; font-weight: 500; line-height: 1.2; border-radius: 7px; color: #b9b8b4;
+    background: linear-gradient(#2b2d31, #232528); box-shadow: inset 0 1px #ffffff12, 0 1px 2px #0009; }
+  #keys button:hover:not(:disabled) { background: linear-gradient(#36393e, #2c2f33); }
+  #keys small { display: block; font-size: .61rem; font-weight: 500; white-space: nowrap; opacity: .85; }
+  #keys .bound { color: #8fd3ca; } #keys [aria-pressed=true] { background: #7cc4bb; color: #0b1615; }
+  #keys.lit button { --g: var(--c); opacity: 1; font-weight: 600; color: oklch(from var(--g) calc(.42 + l * .5) c h); background: linear-gradient(#232528, #1c1e20);
+    box-shadow: inset 0 1px #ffffff0f, 0 0 0 1px color-mix(in srgb, var(--g) 38%, #0000), 0 1px 9px color-mix(in srgb, var(--g) 62%, #0000); transition: none; }
+  #keys.lit .own::after { content: ''; display: block; width: 4px; height: 4px; margin: 3px auto 0; border-radius: 50%; background: currentColor; }
+  #keys.lit.e0 button { --g: #000; color: #5d5c59; }
+  #keys.lit.e10 button { animation: breathe var(--t) infinite ease-in-out; }
+  #keys.lit:is(.e21, .e22) button { --g: hsl(var(--h) 100% 58%); animation: hue var(--t) infinite linear; }
+  #keys.lit.e22 button { animation-delay: calc(var(--at) * -1 * var(--t)); }
+  @keyframes breathe { 50% { color: #5d5c59; box-shadow: inset 0 1px #ffffff0f; } }
+  @keyframes hue { to { --h: 360; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } #keys button { animation-play-state: paused !important; } }
+
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1.1rem; }
+  label { display: inline-flex; align-items: center; gap: .6rem; }
+  #editor { gap: 1rem 1.4rem; } #editor b { min-width: 3.2rem; font-size: 1.05rem; } #mods { gap: .4rem 1.1rem; }
+  .form { padding-block: .5rem; } .form label { display: flex; justify-content: space-between; gap: 1.5rem; min-height: 3.2rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
+  .form label:last-child, .form .row label { border: 0; } .form .row { margin: .9rem 0; } .form output { color: var(--dim); margin-left: .5rem; font-variant-numeric: tabular-nums; }
+  #palette { margin: 0; justify-content: flex-end; } #palette button { padding: .3rem .75rem; }
+  #own label { border-bottom: 1px solid var(--line); }
+  #palettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); gap: .5rem; padding: .9rem 0 1rem; border-bottom: 1px solid var(--line); }
+  #palettes button { padding: .4rem .4rem .3rem; background: none; color: var(--dim); font-size: .78rem; } #palettes button:hover { background: var(--field); }
+  #palettes button::before { content: ''; display: block; height: 20px; margin-bottom: .25rem; border-radius: 6px; background: var(--colors); box-shadow: inset 0 0 0 1px #8883; }
+  #palettes [aria-pressed=true] { background: var(--field); color: var(--text); box-shadow: 0 0 0 1.5px var(--accent); }
+  input[type=number] { width: 5.5rem; padding: .45rem .7rem; border: 0; border-radius: 9px; background: var(--field); color: inherit; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=color] { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; flex: none; box-shadow: 0 0 0 1px var(--line); }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color]::-webkit-color-swatch { border: 2px solid var(--card); border-radius: 50%; box-shadow: 0 0 0 1px var(--dim); }
+  input[type=checkbox] { appearance: none; flex: none; width: 36px; height: 21px; margin: 0; border-radius: 11px; background: var(--hover); position: relative; cursor: pointer; transition: background .18s; }
+  input[type=checkbox]::before { content: ''; position: absolute; inset: 3px auto 3px 3px; width: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0005; transition: translate .18s; }
+  input[type=checkbox]:checked { background: var(--accent); } input[type=checkbox]:checked::before { translate: 15px; }
+  input[type=range] { appearance: none; flex: 0 1 17rem; min-width: 7rem; height: 20px; margin: 0; background: none; cursor: pointer; border-radius: 10px; }
+  input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--p, 0%), var(--hover) 0); }
+  input[type=range]::-webkit-slider-thumb { appearance: none; width: 17px; height: 17px; margin-top: -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #0002, 0 1px 4px #0006; }
+  aside a { color: var(--dim); font-size: .78rem; padding: 0 1rem; text-decoration: none; } aside a:hover { color: var(--text); text-decoration: underline; }
+  #lang { background-color: transparent; color: var(--dim); }
+  #backups { min-width: 13rem; }
+  #import { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  [hidden] { display: none !important; }
+  .hint { color: var(--dim); font-size: .84rem; margin: .6rem 0; max-width: 70ch; } .hint:empty { display: none; } .bad { color: var(--bad); }
+  #bar { position: sticky; bottom: 0; background: color-mix(in srgb, var(--bg) 82%, #0000); backdrop-filter: blur(18px) saturate(1.4); border-top: 1px solid var(--line); display: flex; align-items: center; gap: .6rem; padding: .85rem 3rem; }
+  #status { flex: 1; color: var(--dim); } #status.bad { color: var(--bad); }
+  dialog { background: var(--card); color: inherit; border: 1px solid var(--line); border-radius: 18px; padding: 1.6rem; max-width: 27rem; box-shadow: 0 30px 80px -20px #000a; } dialog p { margin: 0; } dialog .row { justify-content: flex-end; } dialog::backdrop { background: #0007; backdrop-filter: blur(3px); }
+  @media (max-width: 800px) { body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; } aside { grid-row: auto; position: static; height: auto; border: 0; padding: 1rem; } #who { padding-bottom: .4rem; } nav { grid-auto-flow: column; overflow-x: auto; } main { padding: 1.2rem 1rem; } #bar { padding: .8rem 1rem; } }
+</style>
+
+<aside>
+  <div id="who"><b id="device">G515 Konfigurator</b><small id="link">Nicht verbunden</small></div>
+  <nav id="nav" aria-label="Bereiche" hidden>
+    <button data-view="keys"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9.5h.01M10 9.5h.01M14 9.5h.01M18 9.5h.01M8 14.5h8"/></svg>Tastenbelegung</button>
+    <button data-view="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/></svg>Beleuchtung</button>
+    <button data-view="power"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/></svg>Energie</button>
+    <button data-view="backup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.600-5.900L4 8.500M4 4v4.500h4.500M12 8v4.500l3 1.800"/></svg>Backup</button>
+  </nav>
+  <button id="connect" class="primary">Tastatur verbinden</button>
+  <button id="switch" class="quiet" hidden>USB / Bluetooth wechseln</button>
+  <select id="lang" aria-label="Sprache"></select>
+  <a href="https://github.com/werty1st/g515-konfigurator" target="_blank" rel="noopener">GitHub · AGPL-3.0</a>
+</aside>
+
+<main>
+  <h1 id="title">G515 Konfigurator</h1>
+  <p id="sub"></p>
+  <section id="intro">
+    <h2>Speichert direkt in der Tastatur</h2>
+    <p>Belegung und Beleuchtung liegen danach im Speicher der G515 und gelten an jedem Rechner, ohne laufende Software.</p>
+    <p>Per USB-Kabel oder Bluetooth verbinden. Über Bluetooth sieht macOS die Tastatur als Ganzes und verlangt für den Browser die Freigabe unter
+      Systemeinstellungen → Datenschutz &amp; Sicherheit → Eingabeüberwachung. Der LIGHTSPEED-Empfänger wird nicht unterstützt.</p>
+    <p id="nohid" class="bad" hidden>Dieser Browser kann kein WebHID. Bitte Chrome oder Edge verwenden (in Brave ist es eventuell abgeschaltet).</p>
+  </section>
+
+  <fieldset id="app" hidden>
+    <div class="scroll" id="picture"><div id="keys"></div></div>
+    <section id="v-keys">
+      <div class="row" id="editor" style="margin-top:0" hidden>
+        <b id="keyname"></b>
+        <label>Funktion <select id="action"></select></label>
+        <span id="mods" class="row" style="margin-top:0"></span>
+      </div>
+      <div class="row">
+        <button id="preset">DRU / ROL / P-U → Mute / Vol− / Vol+</button>
+        <label><input type="checkbox" id="keyson"> Eigene Belegung eingeschaltet</label>
+        <button id="clear" class="quiet">Alle Belegungen entfernen</button>
+      </div>
+    </section>
+
+    <div id="lightsec">
+      <section class="form" id="v-light">
+        <label>Live auf der Tastatur zeigen <input type="checkbox" id="live" checked></label>
+        <p class="hint" id="nolive">Pulsar Point kann die Tastatur nur gespeichert abspielen, nicht live.</p>
+        <label>Effekt <select id="effect"></select></label>
+        <label id="l-color">Farbe <input type="color" id="color"></label>
+        <div id="own">
+          <label>Muster <select id="pattern"></select></label>
+          <label id="l-palette"><span>Farben</span> <span class="row" style="margin:0" id="palette"></span></label>
+          <div id="palettes" role="group" aria-label="Farbpaletten"></div>
+          <label id="l-background">Hintergrund <input type="color" id="background" value="#000000"></label>
+          <label id="l-owndirection">Richtung <select id="owndirection"></select></label>
+          <label><span>Zufällige Tasten aufblitzen lassen <output id="o-sparkle"></output></span> <input type="range" id="sparkle" min="0" max="100" step="5"></label>
+          <label id="l-flash">Blitzfarbe <input type="color" id="flash"></label>
+        </div>
+        <label id="l-color2">Zweite Farbe <input type="color" id="color2"></label>
+        <label id="l-period"><span>Dauer <output id="o-period"></output></span> <input type="range" id="period"></label>
+        <label id="l-brush">Einzelne Tasten: Farbe wählen, dann oben anklicken (nochmal klicken entfernt) <input type="color" id="brush" value="#ff0000"></label>
+        <div class="row"><button id="volcolors">DRU gelb, ROL rot, P/U grün</button><button id="clearcolors" class="quiet">Einzelfarben entfernen</button></div>
+        <p class="hint" id="hint-own"></p>
+        <label id="l-direction">Richtung <select id="direction">
+          <option value="0">Wechselnd<option value="1">Nach rechts<option value="6">Nach links<option value="2">Nach unten<option value="7">Nach oben
+          <option value="3">Von der Mitte nach außen<option value="8">Von außen zur Mitte</select></label>
+        <label id="l-brightness"><span>Gesamthelligkeit <output id="o-brightness"></output></span> <input type="range" id="brightness" min="0" max="100"></label>
+      </section>
+      <section class="form" id="v-power">
+        <label>Dimmen nach (Sek., 0 = nie) <input type="number" id="idle" min="0" max="65534" required></label>
+        <label><span>Gedimmt auf <output id="o-dim"></output></span> <input type="range" id="dim" min="0" max="100"></label>
+        <label>Licht aus nach (Sek., 0 = nie) <input type="number" id="sleep" min="0" max="65534" required></label>
+        <label id="l-startup">Einschalt-Animation <input type="checkbox" id="startup"></label>
+        <label id="l-shutdown">Ausschalt-Animation <input type="checkbox" id="shutdown"></label>
+      </section>
+    </div>
+
+    <section id="v-backup">
+      <p class="hint" style="margin-top:0">Vor jedem Speichern wird der alte Zustand (Belegung und Profil) automatisch in diesem Browser gesichert.</p>
+      <div class="row">
+        <select id="backups" aria-label="Automatische Backups"></select>
+        <button id="restore">Wiederherstellen</button>
+        <button id="export">Aktuellen Stand herunterladen</button>
+        <label class="button">Aus Datei laden <input type="file" id="import" accept=".json"></label>
+        <button id="reset" class="quiet">Werkszustand</button>
+      </div>
+    </section>
+  </fieldset>
+</main>
+
+<div id="bar">
+  <span id="status" role="status"></span>
+  <button id="revert" class="quiet" disabled>Verwerfen</button>
+  <button id="save" class="primary" disabled>In Tastatur speichern</button>
+</div>
+
+<dialog id="confirm"><form method="dialog"><p id="question"></p><div class="row"><button value="" class="quiet">Abbrechen</button><button value="ok" class="primary">Fortfahren</button></div></form></dialog>
+
+<script src="lang.js"></script>
+<script src="effects.js"></script>
+<script src="g515.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), G = G515, T = LANG.T;
+LANG.current = localStorage.getItem('g515-lang') || LANG.preferred(navigator.languages);
+const demo = new URLSearchParams(location.search).has('demo');
+let device, hidpp, state, records, busy = false, selected = 0x46, view = 'keys', initial = '', design = null, frames = null;
+
+// ---- keyboard: [label, HID usage, width], numbers are gaps. ponytail: German ISO only, add a layout if someone has another ----
+const letters = (s, from) => [...s].map(c => [c, from[c]]);
+const U = {}; for (let i = 0; i < 26; i++) U[String.fromCharCode(65 + i)] = 4 + i;
+[U.Y, U.Z] = [U.Z, U.Y]; // usages are US positions
+Object.assign(U, { 'Ü': 0x2F, 'Ö': 0x33, 'Ä': 0x34 });
+const F = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => ['F' + (a + i), 0x39 + a + i]);
+const ROWS = [
+  [['Esc', 0x29], 1, ...F(1, 4), .5, ...F(5, 8), .5, ...F(9, 12), .25, ['DRU', 0x46], ['ROL', 0x47], ['P/U', 0x48]],
+  [['^', 0x35], ...[...'1234567890'].map((c, i) => [c, 0x1E + i]), ['ß', 0x2D], ['´', 0x2E], ['⌫', 0x2A, 2], .25, ['Einf', 0x49], ['Pos1', 0x4A], ['Bild↑', 0x4B]],
+  [['Tab', 0x2B, 1.5], ...letters('QWERTZUIOPÜ', U), ['+', 0x30], .25, ['Enter', 0x28, 1.25], .25, ['Entf', 0x4C], ['Ende', 0x4D], ['Bild↓', 0x4E]],
+  [['Caps', 0x39, 1.75], ...letters('ASDFGHJKLÖÄ', U), ['#', 0x32]],
+  [['Shift', 0xE1, 1.25], ['<', 0x64], ...letters('YXCVBNM', U), [',', 0x36], ['.', 0x37], ['-', 0x38], ['Shift', 0xE5, 2.75], 1.25, ['↑', 0x52]],
+  [['Strg', 0xE0, 1.25], ['Win ⌘', 0xE3, 1.25], ['Alt ⌥', 0xE2, 1.25], ['Leertaste', 0x2C, 6.25], ['AltGr', 0xE6, 1.25], ['Fn', 0, 1.25], ['Menü', 0x65, 1.25], ['Strg', 0xE4, 1.25], .25, ['←', 0x50], ['↓', 0x51], ['→', 0x4F]],
+];
+const NAMES = {}, LAYOUT = {}; // LAYOUT: lit keys, Fn's light has the id of a right Win key
+ROWS.forEach((row, y) => {
+  let x = 0;
+  for (const k of row) {
+    if (typeof k === 'number') { x += k; continue; }
+    const [label, usage, w = 1] = k, b = document.createElement('button');
+    NAMES[usage] = label;
+    b.dataset.usage = usage; b.dataset.label = label;
+    b.style.gridArea = `${y ? y + 2 : 1} / ${Math.round(x * 4) + 1} / span ${usage === 0x28 ? 2 : 1} / span ${w * 4}`;
+    LAYOUT[usage || 0xE7] = [(x + w / 2) / 18.25, y / 5]; b.dataset.light = usage || 0xE7;
+    b.style.setProperty('--at', 0); b.dataset.x = (x + w / 2) / 18.25; b.dataset.y = y / 5;
+    b.onclick = () => { if (view === 'keys') { selected = usage; render(); } else brush(usage || 0xE7); };
+    $('keys').append(b); x += w;
+  }
+});
+
+// ---- actions: value is the 4 action bytes ----
+const media = [['Mute', 0xE2], ['Lauter', 0xE9], ['Leiser', 0xEA], ['Play/Pause', 0xCD], ['Nächster Titel', 0xB5], ['Vorheriger Titel', 0xB6], ['Stopp', 0xB7],
+  ['Bildschirm heller', 0x6F], ['Bildschirm dunkler', 0x70], ['Rechner', 0x192]];
+const mouse = [['Linksklick', 1], ['Rechtsklick', 2], ['Mittelklick', 4], ['Maus zurück', 8], ['Maus vor', 16]];
+const extra = [['(nur Modifier)', 0], ...Array.from({ length: 12 }, (_, i) => ['F' + (13 + i), 0x68 + i])];
+const action = (kind, n) => G.hex([0x80, kind, n >> 8, n & 255]);
+const SHORT = { [action(3, 0xE2)]: 'Mute', [action(3, 0xE9)]: 'Vol+', [action(3, 0xEA)]: 'Vol−', [action(0, 0)]: 'aus' };
+function group(label, items) {
+  const g = document.createElement('optgroup'); g.label = label;
+  for (const [name, value] of items) g.append(new Option(name, value));
+  $('action').append(g);
+}
+$('action').append(new Option('Standard', ''), new Option('Deaktiviert', action(0, 0)));
+group('Medien', media.map(([n, v]) => [n, action(3, v)]));
+group('Taste / Kombination', [...ROWS.flat().filter(k => k[1] && k[1] < 0xE0).map(k => [NAMES[k[1]], action(2, k[1])]), ...extra.map(([n, v]) => [n, action(2, v)])]);
+group('Maus', mouse.map(([n, v]) => [n, action(1, v)]));
+const other = new Option('Makro / andere (bleibt erhalten)', 'other'); $('action').append(other);
+const MODS = [['Strg', 1], ['Shift', 2], ['Alt ⌥', 4], ['Win ⌘', 8]];
+for (const [name, bit] of MODS) {
+  const l = document.createElement('label'), c = document.createElement('input');
+  c.type = 'checkbox'; c.value = bit; c.onchange = edit; l.append(c, name); $('mods').append(l);
+}
+const recordOf = usage => records.find(r => r[0] === state.slots[usage]);
+const actionOf = r => {
+  if (!r) return '';
+  if (G.hex(r.slice(1, 6)) === '0100800040' && G.hex(r.slice(7)) === '80000000' && !(r[6] & 0xF0)) return action(2, 0);
+  const v = G.hex(r.slice(7));
+  return G.hex(r.slice(1, 6)) === '0100800000' && [...$('action').options].some(o => o.value === v) && (v.startsWith('8002') ? !(r[6] & 0xF0) : !r[6]) ? v : 'other';
+};
+function setKey(usage, value, mods = 0) {
+  const slot = state.slots[usage];
+  records = records.filter(r => r[0] !== slot);
+  if (value) records.push(G.makeRecord(slot, G.unhex(value), mods));
+}
+function edit() {
+  const v = $('action').value;
+  if (v === 'other') return;
+  const mods = [...$('mods').querySelectorAll(':checked')].reduce((m, c) => m | c.value, 0);
+  setKey(selected, v, v.startsWith('8002') ? mods : 0); render();
+}
+$('action').onchange = edit;
+$('preset').onclick = () => { setKey(0x46, action(3, 0xE2)); setKey(0x47, action(3, 0xEA)); setKey(0x48, action(3, 0xE9)); render(); };
+$('clear').onclick = () => { records = []; render(); };
+
+// ---- lighting form ----
+for (const id in G.EFFECTS) $('effect').append(new Option(G.EFFECTS[id].name, id));
+const NUMBERS = ['period', 'direction', 'dim', 'idle', 'sleep'];
+const lighting = () => ({ effect: +$('effect').value, design: +$('effect').value === 0x0C ? design : null, color: $('color').value, color2: $('color2').value, ...Object.fromEntries(NUMBERS.map(k => [k, +$(k).value])) });
+function periodRange(value) {
+  const e = G.EFFECTS[$('effect').value] || {}, p = e.own ? [1000, 20000, 5000] : e.period; if (!p) return;
+  $('period').min = p[0]; $('period').max = p[1]; $('period').step = p[1] > 1000 ? 250 : 1; $('period').value = value ?? p[2];
+}
+// ---- own effects ----
+const BLANK = { pattern: 'solid', palette: ['#ffffff'], background: '#000000', direction: 'right', period: 5000, keys: {}, sparkle: 0, flash: '#ffffff' };
+let framesOf = '';
+function ownFrames() {
+  const key = JSON.stringify(design);
+  if (framesOf !== key) { frames = FX.animate(design, LAYOUT); framesOf = key; }
+  return frames;
+}
+// Turns the chosen firmware effect into the matching own one, so single keys can be set on top of it.
+function makeOwn() {
+  const l = lighting(); if (l.effect === 0x0C) return;
+  const same = { 0x00: { palette: ['#000000'] }, 0x0A: { pattern: 'breathe', palette: [l.color] }, 0x15: { pattern: 'cycle', palette: FX.RAINBOW },
+    0x16: { pattern: 'wave', palette: FX.RAINBOW, direction: { 6: 'left', 2: 'down', 7: 'up', 3: 'out', 8: 'in' }[l.direction] || 'right' },
+    0x18: { pattern: 'stars', palette: [l.color, l.color2] } }[l.effect] || { palette: [l.color] };
+  design = { ...BLANK, period: l.period >= 1000 ? l.period : 5000, ...same, keys: {} };
+  $('effect').value = 0x0C; showDesign();
+}
+function change(values) { design = { ...design, ...values }; showDesign(); render(); preview(); }
+function showDesign() {
+  const p = FX.PATTERNS[design.pattern];
+  $('pattern').value = design.pattern; $('background').value = design.background; $('owndirection').value = design.direction;
+  $('l-background').hidden = !p.background; $('l-owndirection').hidden = !p.direction;
+  $('sparkle').value = design.sparkle || 0; $('flash').value = design.flash || '#ffffff'; $('l-flash').hidden = !design.sparkle;
+  $('palettes').hidden = !!p.colors;
+  for (const b of $('palettes').children) b.setAttribute('aria-pressed', String(FX.PALETTES[b.dataset.name]) === String(design.palette));
+  periodRange(design.period);
+  // While a colour dialog is open its input must stay, so only a changed number of colours rebuilds the row.
+  const colors = p.colors ? design.palette.slice(0, p.colors) : design.palette, inputs = [...$('palette').querySelectorAll('input')];
+  if (inputs.length === colors.length && $('palette').dataset.pattern === design.pattern) return inputs.forEach((c, i) => { c.value = colors[i]; });
+  $('palette').dataset.pattern = design.pattern;
+  $('palette').replaceChildren(...colors.map((c, i) => {
+    const e = document.createElement('input'); e.type = 'color'; e.value = c; e.ariaLabel = T('Farbe {0}', i + 1);
+    e.oninput = () => change({ palette: design.palette.map((x, j) => j === i ? e.value : x) }); return e;
+  }));
+  const button = (text, label, disabled, palette) => { const b = document.createElement('button'); b.textContent = text; b.ariaLabel = T(label); b.disabled = disabled; b.onclick = e => { e.preventDefault(); change({ palette: palette() }); }; $('palette').append(b); };
+  if (p.colors) return;
+  button('+', 'Farbe hinzufügen', colors.length > 7, () => [...design.palette, '#ffffff']);
+  button('−', 'Letzte Farbe entfernen', colors.length < 2, () => design.palette.slice(0, -1));
+}
+for (const k in FX.PALETTES) {
+  const b = document.createElement('button'); b.textContent = b.dataset.name = k; b.style.setProperty('--colors', `linear-gradient(90deg, ${FX.PALETTES[k]})`);
+  b.onclick = () => change({ palette: FX.PALETTES[k] }); $('palettes').append(b);
+}
+for (const k in FX.PATTERNS) $('pattern').append(new Option(FX.PATTERNS[k].name, k));
+for (const k in FX.DIRECTIONS) $('owndirection').append(new Option(FX.DIRECTIONS[k], k));
+$('pattern').onchange = () => { const pattern = $('pattern').value; change({ pattern, ...(pattern === 'fire' ? { palette: FX.FIRE } : {}) }); };
+$('background').oninput = () => change({ background: $('background').value });
+$('sparkle').oninput = () => change({ sparkle: +$('sparkle').value, flash: $('flash').value });
+$('flash').oninput = () => change({ flash: $('flash').value });
+$('owndirection').onchange = () => change({ direction: $('owndirection').value });
+function brush(usage) {
+  makeOwn();
+  const keys = { ...design.keys }, c = $('brush').value;
+  if (keys[usage] === c) delete keys[usage]; else keys[usage] = c;
+  change({ keys });
+}
+$('volcolors').onclick = () => { makeOwn(); change({ keys: { ...design.keys, 0x46: '#ffff00', 0x47: '#ff0000', 0x48: '#00ff00' } }); };
+$('clearcolors').onclick = () => change({ keys: {} });
+// The keyboard can't tell a stored picture's colours, so this browser remembers them by the picture's name.
+const COLORS = 'g515-keycolors', loadColors = () => { try { return JSON.parse(localStorage.getItem(COLORS)) || {}; } catch { return {}; } };
+$('effect').onchange = () => {
+  if (+$('effect').value === 0x0C) { design ??= { ...BLANK, pattern: 'wave', palette: FX.RAINBOW }; showDesign(); } else periodRange(); render(); preview(); };
+$('period').addEventListener('input', () => { if (+$('effect').value === 0x0C) design = { ...design, period: +$('period').value }; });
+$('lightsec').addEventListener('input', e => { if (e.target.id !== 'brush') { render(); preview(); } });
+
+// ---- views; the picture shows roughly what the effect looks like ----
+const VIEWS = { keys: ['Tastenbelegung', 'Taste anklicken, Funktion wählen, speichern. Die Belegung wirkt erst nach dem Speichern.'], light: ['Beleuchtung', 'Änderungen siehst du sofort auf der Tastatur. Dauerhaft werden sie erst beim Speichern.'],
+  power: ['Energie', 'Wann die Tastatur ihr Licht dimmt und ausschaltet.'], backup: ['Backup', 'Alten Zustand zurückholen.'] };
+$('nav').onclick = e => { if (e.target.dataset.view) { view = e.target.dataset.view; render(); } };
+const WAVE = { 1: b => 1 - b.x, 6: b => +b.x, 2: b => 1 - b.y, 7: b => +b.y, 3: b => 1 - Math.abs(b.x - .5), 8: b => Math.abs(b.x - .5) };
+function paint() {
+  const l = lighting(), keys = $('keys'), lit = view === 'light';
+  keys.className = lit ? 'lit e' + l.effect : '';
+  keys.style.setProperty('--t', l.period + 'ms');
+  for (const b of keys.children) {
+    b.style.setProperty('--at', (WAVE[l.direction] || WAVE[1])(b.dataset));
+    if (l.effect !== 0x0C) b.style.setProperty('--c', l.effect === 0x18 ? `color-mix(in srgb, ${l.color2} ${b.dataset.x * 100}%, ${l.color})` : l.color);
+    b.classList.toggle('own', lit && !!l.design && !!l.design.keys[b.dataset.light]);
+    if (lit) b.disabled = false;
+    if (lit) { b.classList.remove('bound'); b.setAttribute('aria-pressed', false); } }
+  if (lit && l.effect === 0x0C) playPicture(); else { cancelAnimationFrame(playing); playing = 0; }
+}
+// The picture shows an own effect's real frames.
+let playing = 0;
+function playPicture() {
+  cancelAnimationFrame(playing);
+  const { frames, ms } = ownFrames(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let last = -1;
+  (function draw(now) {
+    const i = still ? 0 : Math.floor(now / ms) % frames.length;
+    if (i !== last) for (const b of $('keys').children) b.style.setProperty('--c', '#' + frames[i][b.dataset.light >= 0xE0 ? b.dataset.light - 0x78 : b.dataset.light - 3].toString(16).padStart(6, '0'));
+    last = i;
+    if (frames.length > 1 && !still) playing = requestAnimationFrame(draw);
+  })(performance.now());
+}
+
+// ---- live preview: one update at a time, only the newest waits ----
+let wanted = null, pump = null, live = false, shownBrightness = null;
+function preview() {
+  if (!state || state.problem || busy) return;
+  const l = lighting(), on = $('live').checked, changed = JSON.stringify(l) !== JSON.stringify(JSON.parse(initial)[1]);
+  $('nolive').hidden = l.effect !== 0x18;
+  wanted = { l: on && changed && l.effect !== 0x18 && l.effect in G.EFFECTS ? l : null, brightness: on ? +$('brightness').value : state.brightness };
+  const h = hidpp; // may change or go away while this runs
+  pump ??= (async () => {
+    let last = '', movie = null;
+    while (!busy && hidpp === h && state && (wanted || movie)) {
+      if (!wanted) { // the frame due now; a slow link skips some
+        await G.showFrame(h, movie.frames[Math.floor(performance.now() / movie.ms) % movie.frames.length]);
+        await new Promise(r => setTimeout(r, movie.ms / 2)); continue;
+      }
+      const w = wanted; wanted = null;
+      if (w.l && w.l.effect === 0x0C) {
+        live = true; last = ''; const f = FX.animate(w.l.design, LAYOUT);
+        if (f.frames.length > 1) movie = f; else { movie = null; await G.showFrame(h, f.frames[0]); }
+        w.l = null; if (state.brightness !== null && w.brightness !== (shownBrightness ?? state.brightness)) { await G.setBrightness(h, w.brightness); shownBrightness = w.brightness; }
+        continue;
+      }
+      movie = null;
+      if (w.l && JSON.stringify(w.l) !== last) { live = true; await G.showLive(h, w.l); last = JSON.stringify(w.l); }
+      if (!w.l && live) { await G.endLive(h); live = false; last = ''; }
+      if (state.brightness !== null && w.brightness !== (shownBrightness ?? state.brightness)) { await G.setBrightness(h, w.brightness); shownBrightness = w.brightness; }
+    }
+  })().catch(e => { if (hidpp !== h) return; console.error(e); say(T('Live-Vorschau: {0}', e), true); }).finally(() => { pump = null; });
+}
+// Back to what is stored.
+async function stopLive() {
+  if (live) { await G.endLive(hidpp); live = false; }
+  if (state && shownBrightness !== null && shownBrightness !== state.brightness) await G.setBrightness(hidpp, state.brightness);
+  shownBrightness = null;
+}
+addEventListener('pagehide', () => { if (hidpp && (live || shownBrightness !== null)) stopLive().catch(() => {}); });
+$('live').onchange = preview;
+$('keyson').onchange = () => run('Schalte um …', async () => { await G.setKeysOn(hidpp, $('keyson').checked); state.keysOn = $('keyson').checked; }, 'Umgeschaltet');
+
+const snapshot = () => JSON.stringify([records.map(G.hex).sort(), lighting(), $('brightness').value, $('startup').checked, $('shutdown').checked]);
+const dirty = () => !!state && !state.problem && snapshot() !== initial;
+
+function render() {
+  const e = G.EFFECTS[$('effect').value] || {}, p = +$('period').value;
+  for (const k of ['color', 'color2', 'period', 'direction']) $('l-' + k).hidden = !e[k];
+  $('own').hidden = !e.own; $('clearcolors').hidden = !e.own || !Object.keys(design.keys).length;
+  if (e.own) { $('l-period').hidden = FX.isStill(design); $('o-sparkle').value = design.sparkle ? design.sparkle + ' %' : T('aus'); }
+  $('hint-own').textContent = e.own ? (device && device.productId === 0xB389 && !FX.isStill(design) ? T('Über Bluetooth ruckelt die Live-Vorschau, per USB-Kabel läuft sie flüssiger. Gespeichert spielt die Tastatur den Effekt selbst ab.') : '')
+    : T('Ein Klick auf eine Taste macht daraus einen eigenen Effekt, in dem einzelne Tasten ihre Farbe behalten.') + (+$('effect').value === 0x17 ? ' ' + T('Auf Tastendruck reagieren kann nur Ripple selbst.') : '');
+  $('o-period').value = p >= 1000 ? (p / 1000).toLocaleString(LANG.current) + ' s' : p + ' ms';
+  $('o-dim').value = $('dim').value + ' %'; $('o-brightness').value = $('brightness').value + ' %';
+  $('connect').disabled = $('switch').disabled = busy; $('switch').hidden = !device; $('app').disabled = busy; $('app').hidden = !state; $('intro').hidden = !!state; $('nav').hidden = !state;
+  $('title').textContent = T(state ? VIEWS[view][0] : 'G515 Konfigurator'); $('sub').textContent = T(state ? VIEWS[view][1] : 'Tasten und Licht einstellen, ohne Logitech-Software.');
+  if (state) {
+    const ok = { keys: !state.problem && state.canBind, light: !state.problem, power: !state.problem, backup: true };
+    if (!ok[view]) { view = ok.light ? 'light' : 'backup'; return render(); }
+    for (const b of $('nav').children) { b.disabled = !ok[b.dataset.view]; b.setAttribute('aria-current', b.dataset.view === view); }
+    for (const v in VIEWS) $('v-' + v).hidden = v !== view;
+    $('picture').hidden = view !== 'keys' && view !== 'light'; $('export').hidden = !!state.problem;
+    for (const b of $('keys').children) {
+      const r = recordOf(b.dataset.usage), v = actionOf(r), o = [...$('action').options].find(o => o.value === v);
+      const text = r ? v === 'other' ? T('Makro') : (MODS.filter(m => r[6] & m[1]).map(m => T(m[0])[0] + '+').join('')) + (SHORT[v] ? T(SHORT[v]) : o.text) : '';
+      b.disabled = state.slots[b.dataset.usage] === undefined;
+      b.classList.toggle('bound', !!r); b.setAttribute('aria-pressed', selected === +b.dataset.usage);
+      b.replaceChildren(T(b.dataset.label));
+      if (text) { const s = document.createElement('small'); s.textContent = text; b.append(s); b.title = text; } else b.title = '';
+    }
+    $('editor').hidden = false;
+    {
+      const r = recordOf(selected), v = actionOf(r);
+      $('keyname').textContent = T(selected >= 0xE4 && selected !== 0xE6 ? 'Rechte {0}' : '{0}', NAMES[selected]); other.hidden = other.disabled = v !== 'other'; $('action').value = v;
+      $('mods').hidden = !v.startsWith('8002');
+      for (const c of $('mods').querySelectorAll('input')) c.checked = !!r && v !== 'other' && !!(r[6] & c.value);
+    }
+  }
+  if (state) paint();
+  for (const e of document.querySelectorAll('input[type=range]')) e.style.setProperty('--p', (e.value - e.min) / (e.max - e.min) * 100 + '%');
+  $('link').className = device ? 'on' : ''; $('device').textContent = device ? device.productName : T('G515 Konfigurator');
+  $('link').textContent = !device ? T('Nicht verbunden') : demo ? 'Demo' : device.productId === 0xB389 ? 'Bluetooth' : 'USB'; $('connect').textContent = T(device ? 'Neu einlesen' : 'Tastatur verbinden');
+  $('save').disabled = $('revert').disabled = busy || !dirty();
+  if (!busy && dirty()) say(T('Ungespeicherte Änderungen')); else if ($('status').textContent === T('Ungespeicherte Änderungen')) say('');
+}
+function say(text, bad) { $('status').textContent = text; $('status').className = bad ? 'bad' : ''; }
+
+// ---- backups ----
+const STORE = 'g515-backups', load = () => { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } };
+function listBackups() {
+  $('backups').replaceChildren(...load().map((b, i) => new Option(new Date(b.when).toLocaleString(LANG.current), i)));
+  $('restore').disabled = $('backups').disabled = !load().length;
+}
+// Throws if it can't be stored: no write without a backup. A damaged state isn't backed up, it would push out good ones.
+function autoBackup() {
+  if (state.problem || demo) return;
+  const b = G.makeBackup(state), all = load(), content = x => JSON.stringify([x.dir, x.files]);
+  localStorage.setItem(STORE, JSON.stringify([b, ...all.filter(x => content(x) !== content(b))].slice(0, 20)));
+}
+function ask(question) {
+  $('question').textContent = question; $('confirm').returnValue = ''; $('confirm').showModal();
+  return new Promise(r => $('confirm').addEventListener('close', () => r($('confirm').returnValue === 'ok'), { once: true }));
+}
+async function restore(backup, question) {
+  if (!await ask(question)) return;
+  await run('Schreibe … Tastatur nicht trennen', async () => { G.parseBackup(backup); autoBackup(); await stopLive(); await G.restore(hidpp, state, backup); await read(); }, 'Wiederhergestellt');
+}
+$('restore').onclick = () => restore(load()[$('backups').value], T('Backup vom {0} in die Tastatur schreiben?', $('backups').selectedOptions[0].text));
+$('reset').onclick = () => restore(G.FACTORY_BACKUP, T('Alle Belegungen und die Beleuchtung auf den Werkszustand zurücksetzen?'));
+$('import').onchange = async () => {
+  const file = $('import').files[0]; $('import').value = ''; if (!file) return;
+  let b; try { b = JSON.parse(await file.text()); G.parseBackup(b); } catch (e) { return say(e.text && e.text.startsWith('Backup unbrauchbar') ? T(e) : T('Backup unbrauchbar: {0}', e), true); }
+  await restore(b, T('Backup „{0}“ in die Tastatur schreiben?', file.name));
+};
+$('export').onclick = () => {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify(G.makeBackup(state), null, 1)], { type: 'application/json' }));
+  a.href = url; a.download = `g515-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+// ---- device ----
+async function run(text, work, done) {
+  if (busy) return;
+  busy = true; wanted = null; say(T(text)); render();
+  try { await pump; await work(); say(T(done)); }
+  catch (e) { console.error(e); say(T(e), true); return; }
+  finally { busy = false; if (state && live) preview(); const s = $('status').textContent, c = $('status').className; render(); if (c) say(s, true); }
+}
+async function read() {
+  await stopLive();
+  state = null;
+  const s = await G.readState(hidpp);
+  state = s; records = s.records.slice();
+  const l = s.lighting, stored = l.effect === 0x0C && loadColors()[(s.pictures || [])[l.card]];
+  design = stored && stored.pattern ? stored : l.effect === 0x0C ? { ...BLANK, palette: [stored ? stored.color : '#ffffff'], keys: stored ? stored.keys : {} } : null;
+  $('effect').value = l.effect; if (design) showDesign(); else periodRange(l.period);
+  for (const k of ['color', 'color2', 'direction', 'dim', 'idle', 'sleep']) $(k).value = l[k];
+  $('keyson').checked = s.keysOn; $('nolive').hidden = l.effect !== 0x18;
+  $('l-brightness').hidden = s.brightness === null; $('brightness').value = s.brightness ?? 100;
+  for (const k of ['startup', 'shutdown']) { $('l-' + k).hidden = s[k] === null; $(k).checked = !!s[k]; }
+  initial = snapshot(); listBackups();
+  if (records.length && !s.keysOn && !s.problem) throw new Error('Belegung ist gespeichert, aber ausgeschaltet. Haken bei „Eigene Belegung eingeschaltet“ setzen.');
+  if (s.problem) throw new Error(T('{0}. Bitte Backup wiederherstellen oder Werkszustand laden.', s.problem));
+}
+// Unsaved changes survive a change of connection: kept here, put back once the keyboard is read again.
+let draft = null;
+function keepDraft() {
+  if (dirty()) draft = { records, design, fields: Object.fromEntries(FIELDS.map(k => [k, $(k).type === 'checkbox' ? $(k).checked : $(k).value])) };
+}
+const FIELDS = ['effect', 'color', 'color2', 'period', 'direction', 'dim', 'idle', 'sleep', 'brightness', 'startup', 'shutdown'];
+function applyDraft() {
+  if (!draft || state.problem) return;
+  records = draft.records; design = draft.design;
+  $('effect').value = draft.fields.effect; periodRange(draft.fields.period);
+  for (const k of FIELDS) if ($(k).type === 'checkbox') $(k).checked = draft.fields[k]; else $(k).value = draft.fields[k];
+  if (+$('effect').value === 0x0C) showDesign();
+  draft = null;
+}
+async function open(candidates) {
+  const d = candidates.find(d => demo || d.collections.some(c => c.outputReports.some(r => r.reportId === 0x11)));
+  if (!d) throw new Error('Die Konfigurations-Schnittstelle der G515 wurde nicht gefunden');
+  try { if (!d.opened) await d.open(); }
+  catch (e) { throw new Error(T('Tastatur lässt sich nicht öffnen. USB-Kabel verwenden oder dem Browser die Eingabeüberwachung erlauben und ihn neu starten. ({0})', e)); }
+  if (hidpp) {
+    keepDraft();
+    if (d !== device) { try { await stopLive(); } catch { /* the old connection is gone */ } live = false; shownBrightness = null; }
+    hidpp.close();
+  }
+  device = d; hidpp = new G.Hidpp(d);
+  try { await read(); } finally { if (state) applyDraft(); }
+}
+const MODELS = [0xC355, 0xB389, 0xC358].map(productId => ({ vendorId: 0x046D, productId })); // USB, Bluetooth, wired-only G515
+$('connect').onclick = async () => {
+  if (dirty() && !await ask(T('Ungespeicherte Änderungen verwerfen?'))) return;
+  if (device) return run('Lese Tastatur …', read, 'Gelesen');
+  if (demo) return run('Lese Tastatur …', () => open([new FakeG515()]), 'Demo: es ist keine echte Tastatur verbunden');
+  return choose();
+};
+async function choose() {
+  let list; try { list = demo ? [new FakeG515()] : await navigator.hid.requestDevice({ filters: MODELS }); } catch (e) { return say(e.message, true); }
+  if (list.length) { await run('Lese Tastatur …', () => open(list), 'Verbunden'); preview(); }
+}
+$('switch').onclick = choose;
+$('revert').onclick = () => run('Lese Tastatur …', read, 'Verworfen');
+$('save').onclick = () => {
+  for (const k of ['idle', 'sleep']) if (!$(k).reportValidity()) return;
+  return run('Schreibe … Tastatur nicht trennen', async () => {
+    const [, was, brightness, startup, shutdown] = JSON.parse(initial), now = lighting();
+    const changed = JSON.stringify(now) !== JSON.stringify(was), keys = JSON.stringify(records.map(G.hex).sort()) !== JSON.stringify(state.records.map(G.hex).sort());
+    if (changed && !(now.effect in G.EFFECTS && $('effect').value)) throw new Error('Bitte zuerst einen Effekt wählen');
+    if (changed && now.effect === 0x0C) {
+      Object.assign(now, FX.animate(now.design, LAYOUT));
+      const name = G.pictureName(now);
+      if (!(state.pictures || []).includes(name)) {
+        if (device.productId === 0xB389) throw new Error('Eigene Effekte lassen sich nur per USB-Kabel speichern: Kabel anschließen, links „USB / Bluetooth wechseln“ klicken, G515 auswählen, nochmal speichern');
+        if (!await ask(T('Eigenen Effekt dauerhaft speichern? Der Weg ist von G HUB an anderen Logitech-Geräten abgeschaut und an der G515 noch ungetestet. Er nutzt die Schnittstelle, über die auch Firmware-Updates laufen, schreibt aber nur in den Lichtspeicher. Ein Restrisiko bleibt. Kabel bis zum Ende nicht ziehen.'))) throw new Error('Nicht gespeichert');
+        localStorage.setItem(COLORS, JSON.stringify({ ...loadColors(), [name]: now.design }));
+        await stopLive();
+      }
+      now.card = await G.storePicture(hidpp, state, now, p => say(T('Übertrage Farben … {0} %, Kabel nicht ziehen', Math.round(p * 100))));
+    }
+    try {
+      if (changed || keys) { autoBackup(); await G.save(hidpp, state, records, changed ? now : null); live = false; }
+      if ($('brightness').value !== brightness) await G.setBrightness(hidpp, +$('brightness').value);
+      shownBrightness = null; // stored now
+      if ($('startup').checked !== startup) await G.setPowerEffect(hidpp, 0x01, $('startup').checked);
+      if ($('shutdown').checked !== shutdown) await G.setPowerEffect(hidpp, 0x40, $('shutdown').checked);
+    } catch (e) { // show what the keyboard really holds now
+      await read().catch(() => {});
+      throw state && state.problem ? new Error(T('Speichern abgebrochen ({0}). Bitte letztes Backup wiederherstellen.', e)) : e;
+    }
+    await read();
+  }, 'In der Tastatur gespeichert und geprüft');
+};
+function gone(d) {
+  if (d !== device) return;
+  keepDraft();
+  hidpp.close(); device = hidpp = state = shownBrightness = null; live = false;
+  render(); say(draft ? T('Tastatur getrennt. Deine Änderungen bleiben erhalten, bitte neu verbinden.') : T('Tastatur getrennt'), true);
+}
+addEventListener('beforeunload', e => { if (busy || dirty()) e.preventDefault(); });
+
+// ---- language: everything standing in the page now is German; each text we have a translation for is remembered with its place ----
+const PLACES = [];
+for (const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); walk.nextNode();) {
+  const node = walk.currentNode, text = node.data.trim().replace(/\s+/g, ' ');
+  if (Object.hasOwn(LANG.TEXTS, text)) PLACES.push([t => { node.data = t; }, text, / $/.test(node.data) ? ' ' : '']);
+}
+for (const name of ['aria-label', 'label']) for (const e of document.querySelectorAll(`[${name}]`)) PLACES.push([t => e.setAttribute(name, t), e.getAttribute(name), '']);
+function translate() {
+  document.documentElement.lang = LANG.current; document.title = T('G515 Konfigurator');
+  for (const [put, text, end] of PLACES) put(T(text) + end);
+  if (state) listBackups();
+  if (design) { $('palette').dataset.pattern = ''; showDesign(); }
+}
+for (const l in LANG.LANGUAGES) $('lang').append(new Option(LANG.LANGUAGES[l], l));
+$('lang').value = LANG.current;
+$('lang').onchange = () => { LANG.current = $('lang').value; localStorage.setItem('g515-lang', LANG.current); say(''); translate(); render(); };
+translate();
+
+(async () => {
+  if (demo) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'fake.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+  else if (!navigator.hid) { $('nohid').hidden = false; $('connect').disabled = true; return; }
+  else {
+    navigator.hid.addEventListener('disconnect', e => gone(e.device));
+    const known = (await navigator.hid.getDevices()).filter(d => MODELS.some(m => m.productId === d.productId))
+      .sort((a, b) => (a.productId === 0xB389) - (b.productId === 0xB389)); // cable first
+    if (known.length) await run('Lese Tastatur …', () => open(known), 'Verbunden');
+  }
+  render();
+})();
+</script>
+</html>

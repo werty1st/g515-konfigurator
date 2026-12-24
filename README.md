@@ -48,7 +48,7 @@ Jede Taste außer Fn lässt sich mit Medienfunktionen, anderen Tasten, Kombinati
 
 ## Grenzen
 
-- **Eigene Effekte dauerhaft speichern ist auf echter Hardware noch nicht bestätigt.** Es geht nur per USB-Kabel und nutzt den Kanal `0x00D0`, über den die Tastatur auch Firmware annimmt. Getestet ist es bisher nur mit einer simulierten Tastatur. Benutzung auf eigenes Risiko.
+- Eigene Effekte lassen sich nur per USB-Kabel dauerhaft speichern. Auf einer G515 LIGHTSPEED TKL ist das bestätigt, auf der reinen Kabelversion noch nicht probiert. Die LIGHTSPEED hat Platz für einen eigenen Effekt, ein neuer ersetzt den alten.
 - Auf Tastendruck reagiert nur der eingebaute Effekt Ripple.
 - Die Tastatur gibt gespeicherte eigene Effekte nicht zurück. Bearbeiten lassen sie sich nur in dem Browser, in dem sie entstanden sind.
 - Makros lassen sich nicht aufnehmen, vorhandene bleiben erhalten.

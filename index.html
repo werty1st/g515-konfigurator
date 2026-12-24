@@ -555,7 +555,6 @@ $('save').onclick = () => {
       const name = G.pictureName(now);
       if (!(state.pictures || []).includes(name)) {
         if (device.productId === 0xB389) throw new Error('Eigene Effekte lassen sich nur per USB-Kabel speichern: Kabel anschließen, links „USB / Bluetooth wechseln“ klicken, G515 auswählen, nochmal speichern');
-        if (!await ask(T('Eigenen Effekt dauerhaft speichern? Der Weg ist von G HUB an anderen Logitech-Geräten abgeschaut und an der G515 noch ungetestet. Er nutzt die Schnittstelle, über die auch Firmware-Updates laufen, schreibt aber nur in den Lichtspeicher. Ein Restrisiko bleibt. Kabel bis zum Ende nicht ziehen.'))) throw new Error('Nicht gespeichert');
         localStorage.setItem(COLORS, JSON.stringify({ ...loadColors(), [name]: now.design, '': now.design })); // '': see readPictures
         await stopLive();
       }

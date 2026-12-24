@@ -42,8 +42,9 @@ class FakeG515 {
     if (feature === INDEX[0x1B05]) { if (fn === 1 && p[0]) this.keysOn = p[1]; return [this.keysOn]; }
     if (feature === INDEX[0x8071] && fn === 0 && p[0] === 0xFF) {
       if (!p[2]) return [0xFF, p[1], 0, [0x0C, 0x13, 0x16, 0x17, 0x18, 0x19][p[1]]];
-      const picture = this.pictures[p[3]], name = !picture ? new Uint8Array(33).fill(255) : picture.fresh ? new Uint8Array(33) : picture.slice(0, 33);
-      if (p[4] < 4) return [0xFF, 0, 1, 0, 0, picture ? 1 : 0];
+      const picture = this.pictures[p[3]], name = !picture ? new Uint8Array(33).fill(255) : picture.fresh ? new Uint8Array(33) : [...picture.slice(0, 32), 0];
+      if (p[4] < 2) return [0xFF, 0, 1, 0, 0, picture ? 1 : 0];
+      if (p[4] < 4) return [0xFF, 0, 1, 0, 0, ...(!picture ? new Uint8Array(16).fill(255) : picture.fresh ? new Uint8Array(16) : picture.slice(0x20, 0x30)).slice(11 * (p[4] - 2), 11 * (p[4] - 1))];
       return [0xFF, 0, 1, 0, 0, ...name.slice(11 * (p[4] - 4), 11 * (p[4] - 3))];
     }
     if (feature === INDEX[0x8081]) {

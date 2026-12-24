@@ -320,13 +320,14 @@ async function drawFrame(h, before, frame) {
 // Format as G HUB writes it on a G915 X: theo-antonescu/logi-ghub-linux and OpenMouse-Project/keyboard-protocol
 // (AGPL-3.0; the encoding and the transfer follow its onboard-animation.ts). Opening the store as in itsNintu/g502x-onboard-rgb.
 const PICTURE = 0x3000;
-const pictureName = l => 'web-' + hex(be32(crc32(new TextEncoder().encode(JSON.stringify(l.design)))));
+const pictureName = l => 'web-' + hex(be32(crc32(new TextEncoder().encode(JSON.stringify(FX.canonical(l.design))))));
+const NOTE = 0x0D, NOTE_END = 0x30; // behind the name's end up to the end of the UUID: readable, so the design goes here
 function encodePicture(l) {
   const name = pictureName(l), body = new Uint8Array(PICTURE).fill(0xFF);
   body.fill(0, 0, 0x3B);
   body.set(new TextEncoder().encode(name), 0);
   body.set(crypto.getRandomValues(new Uint8Array(16)), 0x20);
-  body[0x26] = body[0x26] & 0x0F | 0x40; body[0x28] = body[0x28] & 0x3F | 0x80; // UUID v4
+  body.set(FX.pack(l.design, NOTE_END - NOTE) || [], NOTE);
   const count = be16(l.frames.length);
   body.set([...count, 0, 0, 0, 0, ...count, ...be16(l.ms), 100], 0x30); // frames, start 0, length, time of each, intensity
   const commands = l.frames.flatMap((f, i) => [...FX.commands(i ? l.frames[i - 1] : {}, f), [7, [0, ...be16(i), 0, 1]]]);
@@ -362,6 +363,13 @@ async function readPictures(h) {
     }
     return names;
   } catch (e) { if (e.code) return null; throw e; }
+}
+// The design noted in a stored picture; null if there is none. The name holds its checksum.
+async function readDesign(h, place, name) {
+  const b = [];
+  for (const page of [4, 5, 6, 2, 3]) b.push(...(await h.feature(0x8071, 0, [0xFF, 0, 1, place, page])).slice(5, page === 6 ? 15 : 16));
+  const design = FX.unpack(b.slice(NOTE, NOTE_END));
+  return design && pictureName({ design }) === name ? design : null;
 }
 // Puts the picture where the current profile doesn't point, if the keyboard has a second place. Returns the place.
 async function storePicture(h, s, l, progress = () => {}) {
@@ -465,6 +473,8 @@ async function readState(h) {
     const p = s.files[USER_PROFILE] || s.factoryProfile;
     s.lighting.card = p[RECORDS + (p[CHOICE] & 1 ? 0 : RECORD) + 1];
   }
+  const names = s.pictures || [], place = s.lighting.effect === 0x0C ? s.lighting.card : names.findIndex(Boolean);
+  s.design = names[place] ? await readDesign(h, place, names[place]) : null;
   s.startup = await readPowerEffect(h, 0x01);
   s.shutdown = await readPowerEffect(h, 0x40);
   return s;

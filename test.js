@@ -128,6 +128,18 @@ const open = async files => { const d = new Fake(files), h = new G.Hidpp(d); ret
   assert.equal(d.pictures[0].length, 256);                                         // small effects are sent short
   s.pictures[0] = 'G HUB'; await assert.rejects(G.storePicture(h, s, own({ ...design, palette: ['#222222'] })), /fremde/);
 
+  // The design comes back from the keyboard alone, exactly, or not at all.
+  for (const pattern in FX.PATTERNS) for (const palette of [...Object.values(FX.PALETTES), ['#123456'], Array(5).fill('#0a0b0c')]) for (const direction in FX.DIRECTIONS) {
+    const full = { ...design, pattern, palette, direction, background: '#010203', period: 7250 };
+    assert.deepEqual(FX.unpack(FX.pack(full, 35)), FX.canonical(full));
+  }
+  assert.equal(FX.pack({ ...design, period: 5100, pattern: 'wave' }, 35), null);
+  assert.equal(FX.pack({ ...design, keys: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 4, '#ffffff'])) }, 35), null);
+  for (const junk of [[], Array(35).fill(0), Array(35).fill(255), [255, 20, 130]]) assert.equal(FX.unpack(junk), null);
+  ({ d, h, s } = await open(PLAIN)); l.card = await G.storePicture(h, s, l); await G.save(h, s, [], l);
+  d.restart(); assert.deepEqual((await G.readState(h)).design, FX.canonical(l.design));
+  d.pictures[0][0x10] ^= 1; assert.equal((await G.readState(h)).design, null);
+
   // Two places, as on a G915 X: a new picture doesn't replace the one in use. No place: nothing is opened.
   ({ d, h } = await open(PLAIN)); d.parts = [0, 5, 8, 8]; s = await G.readState(h);
   l.card = await G.storePicture(h, s, l); await G.save(h, s, [], l); s = await G.readState(h);

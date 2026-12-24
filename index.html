@@ -111,6 +111,8 @@
     <p>Belegung und Beleuchtung liegen danach im Speicher der G515 und gelten an jedem Rechner, ohne laufende Software.</p>
     <p>Per USB-Kabel oder Bluetooth verbinden. Über Bluetooth sieht macOS die Tastatur als Ganzes und verlangt für den Browser die Freigabe unter
       Systemeinstellungen → Datenschutz &amp; Sicherheit → Eingabeüberwachung. Der LIGHTSPEED-Empfänger wird nicht unterstützt.</p>
+    <p>Beim ersten Mal muss der Browser dich nach der Tastatur fragen. Danach verbindet sich die Seite von selbst und zeigt, was in der Tastatur gespeichert ist.</p>
+    <button id="first" class="primary">Tastatur verbinden</button>
     <p id="nohid" class="bad" hidden>Dieser Browser kann kein WebHID. Bitte Chrome oder Edge verwenden (in Brave ist es eventuell abgeschaltet).</p>
   </section>
 
@@ -421,11 +423,11 @@ function render() {
     : T('Ein Klick auf eine Taste macht daraus einen eigenen Effekt, in dem einzelne Tasten ihre Farbe behalten.') + (+$('effect').value === 0x17 ? ' ' + T('Auf Tastendruck reagieren kann nur Ripple selbst.') : '');
   const cable = needsCable() && dirty(); // the reason saving won't work right now
   $('usbtag').hidden = !e.own; $('usbnote').className = cable ? 'now' : ''; $('tousb').hidden = !cable;
-  $('usbtext').textContent = cable ? T('Du bist über Bluetooth verbunden: Diesen Effekt kannst du ansehen, aber nicht speichern. USB-Kabel anschließen, an der Tastatur auf USB umschalten, dann „Auf USB wechseln“ klicken. Deine Änderungen bleiben erhalten.')
+  $('usbtext').textContent = state && state.unknown && !dirty() ? T('In der Tastatur läuft ein eigener Effekt, den sie nicht zurückmelden kann. Das Bild zeigt ihn deshalb nur in Weiß. Er bleibt erhalten, solange du am Licht nichts änderst und speicherst.') : cable ? T('Du bist über Bluetooth verbunden: Diesen Effekt kannst du ansehen, aber nicht speichern. USB-Kabel anschließen, an der Tastatur auf USB umschalten, dann „Auf USB wechseln“ klicken. Deine Änderungen bleiben erhalten.')
     : T('USB-Kabel nötig zum Speichern von: eigenen Effekten und Farben einzelner Tasten. Alles andere lässt sich auch über Bluetooth speichern.');
   $('o-period').value = p >= 1000 ? (p / 1000).toLocaleString(LANG.current) + ' s' : p + ' ms';
   $('o-dim').value = $('dim').value + ' %'; $('o-brightness').value = $('brightness').value + ' %';
-  $('connect').disabled = $('switch').disabled = busy; $('switch').hidden = !device; $('app').disabled = busy; $('app').hidden = !state; $('intro').hidden = !!state; $('nav').hidden = !state;
+  $('connect').disabled = $('first').disabled = $('switch').disabled = busy; $('switch').hidden = !device; $('app').disabled = busy; $('app').hidden = !state; $('intro').hidden = !!state; $('nav').hidden = !state;
   $('title').textContent = T(state ? VIEWS[view][0] : 'G515 Konfigurator'); $('sub').textContent = T(state ? VIEWS[view][1] : 'Tasten und Licht einstellen, ohne Logitech-Software.');
   if (state) {
     const ok = { keys: !state.problem && state.canBind, light: !state.problem, power: !state.problem, backup: true };
@@ -504,9 +506,11 @@ async function read() {
   state = null;
   const s = await G.readState(hidpp);
   state = s; records = s.records.slice();
-  const l = s.lighting, known = loadColors(), stored = l.effect === 0x0C && known[(s.pictures || [])[l.card]];
+  const l = s.lighting, known = loadColors(), names = s.pictures || [];
+  const stored = l.effect === 0x0C && (known[names[l.card]] || s.design);
+  s.unknown = l.effect === 0x0C && !stored;
   design = stored && stored.pattern ? stored : l.effect === 0x0C ? { ...BLANK, palette: [stored ? stored.color : '#ffffff'], keys: stored ? stored.keys : {} }
-    : known[(s.pictures || []).find(name => known[name])] || null; // in the keyboard but not in use: offered under "Eigener Effekt"
+    : known[names.find(name => known[name])] || s.design; // in the keyboard but not in use: offered under "Eigener Effekt"
   $('effect').value = l.effect; if (l.effect === 0x0C) showDesign(); else periodRange(l.period);
   for (const k of ['color', 'color2', 'direction', 'dim', 'idle', 'sleep']) $(k).value = l[k];
   $('keyson').checked = s.keysOn; $('nolive').hidden = l.effect !== 0x18;
@@ -550,6 +554,7 @@ $('connect').onclick = async () => {
   if (demo) return run('Lese Tastatur …', () => open([new FakeG515()]), 'Demo: es ist keine echte Tastatur verbunden');
   return choose();
 };
+$('first').onclick = $('connect').onclick;
 async function choose() {
   let list; try { list = demo ? [new FakeG515()] : await navigator.hid.requestDevice({ filters: MODELS }); } catch (e) { return say(e.message, true); }
   if (list.length) { await run('Lese Tastatur …', () => open(list), 'Verbunden'); preview(); }
@@ -614,7 +619,7 @@ translate();
 
 (async () => {
   if (demo) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'fake.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
-  else if (!navigator.hid) { $('nohid').hidden = false; $('connect').disabled = true; return; }
+  else if (!navigator.hid) { $('nohid').hidden = false; $('connect').disabled = $('first').disabled = true; return; }
   else {
     navigator.hid.addEventListener('disconnect', e => gone(e.device));
     const known = (await navigator.hid.getDevices()).filter(d => MODELS.some(m => m.productId === d.productId))

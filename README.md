@@ -58,7 +58,7 @@ Jede Taste außer Fn lässt sich mit Medienfunktionen, anderen Tasten, Kombinati
 
 - Eigene Effekte lassen sich nur per USB-Kabel dauerhaft speichern. Auf einer G515 LIGHTSPEED TKL ist das bestätigt, auf der reinen Kabelversion noch nicht probiert. Die LIGHTSPEED hat Platz für einen eigenen Effekt, ein neuer ersetzt den alten.
 - Auf Tastendruck reagiert nur der eingebaute Effekt Ripple.
-- Die Tastatur gibt gespeicherte eigene Effekte nicht zurück. Bearbeiten lassen sie sich nur in dem Browser, in dem sie entstanden sind.
+- Die Tastatur gibt die Bilder eigener Effekte nicht zurück. Die Einstellungen dazu (Muster, Farben, Tempo) speichert die Seite deshalb mit im Namensfeld des Effekts, so erscheinen sie auch in einem anderen Browser. Dafür sind 35 Bytes Platz: Mit einer der Paletten reicht das für sieben einzeln gefärbte Tasten. Größere Effekte lassen sich nur in dem Browser bearbeiten, in dem sie entstanden sind.
 - Makros lassen sich nicht aufnehmen, vorhandene bleiben erhalten.
 
 ## Entwickeln

@@ -112,5 +112,32 @@ function animate(d, layout) {
   }
   throw new Error('Effekt passt nicht in den Speicher');
 }
-root.FX = { PATTERNS, DIRECTIONS, PALETTES, RAINBOW, FIRE, RECORDS, commands, animate };
+// A design without what its pattern doesn't use, always in the same order: equal light, equal text.
+function canonical(d) {
+  const p = PATTERNS[d.pattern];
+  return { pattern: d.pattern, palette: d.palette.slice(0, p.colors), background: p.background ? d.background : '#000000',
+    direction: p.direction ? d.direction : 'right', period: p.still ? 5000 : d.period, keys: d.keys };
+}
+// A design in at most `room` bytes, so another browser can read it from the keyboard; null if it doesn't fit. The order of
+// PATTERNS, DIRECTIONS and PALETTES is part of the format: only append.
+// pattern | direction << 4, period / 250 ms, number of colours (or 128 + palette), colours, background if used, number of keys, usage + colour of each
+function pack(design, room) {
+  const d = canonical(design), named = Object.values(PALETTES).findIndex(p => String(p) === String(d.palette)), keys = Object.entries(d.keys);
+  const out = [Object.keys(PATTERNS).indexOf(d.pattern) | Object.keys(DIRECTIONS).indexOf(d.direction) << 4, d.period / 250,
+    ...(named >= 0 ? [128 + named] : [d.palette.length, ...d.palette.flatMap(parse)]), ...(PATTERNS[d.pattern].background ? parse(d.background) : []),
+    keys.length, ...keys.flatMap(([usage, c]) => [+usage, ...parse(c)])];
+  return out.length <= room && out.every(Number.isInteger) && JSON.stringify(unpack(out)) === JSON.stringify(d) ? out : null;
+}
+// Returns null for anything that isn't a design.
+function unpack(bytes) {
+  let at = 3;
+  const color = () => { const c = [bytes[at++], bytes[at++], bytes[at++]]; return '#' + c.map(v => (v ?? 0).toString(16).padStart(2, '0')).join(''); };
+  const pattern = Object.keys(PATTERNS)[bytes[0] & 15], direction = Object.keys(DIRECTIONS)[bytes[0] >> 4], n = bytes[2];
+  const palette = n >= 128 ? Object.values(PALETTES)[n - 128] : n >= 1 && n <= 8 ? Array.from({ length: n }, color) : null;
+  if (!pattern || !direction || !palette || bytes[1] < 4 || bytes[1] > 80) return null;
+  const background = PATTERNS[pattern].background ? color() : '#000000', keys = {};
+  for (let left = bytes[at++]; left > 0 && at < bytes.length; left--) { const usage = bytes[at++]; keys[usage] = color(); }
+  return { pattern, palette: [...palette], background, direction, period: bytes[1] * 250, keys };
+}
+root.FX = { canonical, pack, unpack, PATTERNS, DIRECTIONS, PALETTES, RAINBOW, FIRE, RECORDS, commands, animate };
 })(globalThis);

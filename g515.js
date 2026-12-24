@@ -316,9 +316,9 @@ async function drawFrame(h, before, frame) {
   }
 }
 
-// The keyboard has two places for stored pictures. They can be named and replaced, but never read back.
+// Stored pictures can be named and replaced, but never read back.
 // Format as G HUB writes it on a G915 X: theo-antonescu/logi-ghub-linux and OpenMouse-Project/keyboard-protocol
-// (AGPL-3.0; the encoding and the transfer follow its onboard-animation.ts).
+// (AGPL-3.0; the encoding and the transfer follow its onboard-animation.ts). Opening the store as in itsNintu/g502x-onboard-rgb.
 const PICTURE = 0x3000;
 const pictureName = l => 'web-' + hex(be32(crc32(new TextEncoder().encode(JSON.stringify(l.design)))));
 function encodePicture(l) {
@@ -333,14 +333,23 @@ function encodePicture(l) {
   if (commands.length > FX.RECORDS) throw new Error('Effekt passt nicht in den Speicher');
   let at = 0x3B;
   for (const [fn, params] of commands) { body.fill(0, at, at + 17); body.set([fn << 4 | 0xB, ...params], at); at += 17; }
+  const size = Math.ceil((at + 1) / 256) * 256; // only what is used, with at least one FF as the end
   const start = new Uint8Array(16), end = new Uint8Array(16);
-  start.set([1, 0, 0, 0, 0, ...be32(PICTURE)]); end[0] = 3;
-  return [start, ...Array.from({ length: PICTURE / 16 }, (_, i) => body.slice(16 * i, 16 * i + 16)), end];
+  start.set([1, 0, 0, 0, 0, ...be32(size)]); end[0] = 3;
+  return [start, ...Array.from({ length: size / 16 }, (_, i) => body.slice(16 * i, 16 * i + 16)), end];
+}
+// The numbers of the parts of the keyboard that hold pictures (type 8). The others are firmware: only these may ever be opened.
+// A G515 LIGHTSPEED has one, number 3; a G915 X has two, 3 and 4.
+async function lightStores(h) {
+  const found = [], count = (await h.feature(0x0003, 0))[0];
+  for (let n = 0; n < count; n++) if ((await h.feature(0x0003, 1, [n]))[0] === 8) found.push(n);
+  return found;
 }
 // The names in the two places, null for an empty one; null if the keyboard has none.
 async function readPictures(h) {
-  if (!await h.has(0x00D0) || !await h.has(0x8071)) return null;
+  if (!await h.has(0x00D0) || !await h.has(0x8071) || !await h.has(0x0003)) return null;
   try {
+    if (!(await lightStores(h)).length) return null;
     if (u16(await h.feature(0x8071, 0, [0xFF, 0, 0]), 2) !== 0x0C) return null;
     const names = [];
     for (const place of [0, 1]) {
@@ -352,38 +361,43 @@ async function readPictures(h) {
     return names;
   } catch (e) { if (e.code) return null; throw e; }
 }
-// Puts the picture where the current profile doesn't point, so an interruption leaves the current light alone. Returns the place.
+// Puts the picture where the current profile doesn't point, if the keyboard has a second place. Returns the place.
 async function storePicture(h, s, l, progress = () => {}) {
   const name = pictureName(l), found = s.pictures ? s.pictures.indexOf(name) : -1;
   if (found >= 0) return found;
   if (!s.pictures) throw new Error('Diese Tastatur kann keine Tastenfarben speichern');
   const p = s.files[USER_PROFILE] || s.factoryProfile;
   const used = [0, 1, 2, 3].map(i => RECORDS + i * RECORD).filter(at => p[at] === 0x0C).map(at => p[at + 1]);
-  const free = [0, 1].filter(i => !used.includes(i) && (s.pictures[i] === null || s.pictures[i].startsWith('web-')));
-  const place = free.find(i => s.pictures[i] === null) ?? free[0];
-  if (place === undefined) throw new Error('Beide Speicherplätze enthalten fremde Effekte, es wird nichts überschrieben');
-  let ready, timer;
-  const event = new Promise((resolve, reject) => {
-    ready = resolve; timer = setTimeout(() => reject(new Error('Tastatur wurde nicht bereit, nichts übertragen')), 10000);
-  });
-  event.catch(() => {});
-  await h.has(0x00D0);
-  h.onEvent = (feature, r) => { if (feature === h.index[0x00D0] && r[4] === 1) ready(); };
+  const stores = await lightStores(h), ours = [0, 1].filter(i => i < stores.length && (s.pictures[i] === null || s.pictures[i].startsWith('web-')));
+  const place = ours.find(i => s.pictures[i] === null) ?? ours.find(i => !used.includes(i)) ?? ours[0];
+  if (place === undefined) throw new Error('Im Effektspeicher liegen fremde Effekte, es wird nichts überschrieben');
+  // Every reply holds the packet's number and a status: 1 go on, 2 complete, 3 wait for the keyboard's own message with the result.
+  let events = [], wake = null;
+  h.onEvent = (feature, r) => { if (feature === h.index[0x00D0]) { events.push(r); if (wake) wake(); } };
+  const send = async (fn, params) => {
+    events = [];
+    const r = await h.feature(0x00D0, fn, params);
+    if ((r[4] & 0x7F) !== 3) return r;
+    let timer;
+    if (!events.length) await new Promise(resolve => { wake = resolve; timer = setTimeout(resolve, 10000); });
+    clearTimeout(timer); wake = null;
+    return events[0] || r;
+  };
   try {
-    // 4 is the lighting store. 0x00D0 also takes firmware, under other numbers: never change this one.
-    const opened = await h.feature(0x00D0, 4, [4, place, ...new TextEncoder().encode('RGB_V0000')]);
-    if (opened[4] === 3) await event; else if (opened[4] !== 1) throw fail('Tastatur lehnt das Speichern ab ({0})', code16(opened[4]));
+    const opened = await send(4, [stores[place], 1, ...new TextEncoder().encode('RGB_V0000')]);
+    if ((opened[4] & 0x7F) === 3) throw new Error('Tastatur wurde nicht bereit, nichts übertragen');
+    if (opened[4] !== 1) throw fail('Tastatur lehnt das Speichern ab ({0})', code16(opened[4]));
     const packets = encodePicture(l);
     for (let n = 1; n <= packets.length; n++) {
-      const r = await h.feature(0x00D0, n % 4, packets[n - 1]);
+      const r = await send(n % 4, packets[n - 1]);
       if (u32(r, 0) !== n || r[4] !== (n === packets.length ? 2 : 1)) throw fail('Übertragung bei Paket {0} abgebrochen ({1})', n, code16(r[4]));
       progress(n / packets.length);
     }
-  } finally { clearTimeout(timer); h.onEvent = null; }
-  const after = await readPictures(h);
-  if (!after || after[place] !== name) throw new Error('Tastatur meldet die gespeicherten Farben nicht zurück');
+  } finally { h.onEvent = null; }
+  const after = await readPictures(h), at = after ? after.indexOf(name) : -1;
+  if (at < 0) throw new Error('Tastatur meldet die gespeicherten Farben nicht zurück');
   s.pictures = after;
-  return place;
+  return at;
 }
 
 // ---- backup ----

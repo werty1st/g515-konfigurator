@@ -123,8 +123,16 @@ const open = async files => { const d = new Fake(files), h = new G.Hidpp(d); ret
   assert.equal(G.hex(s.files[8].slice(30, 41)), '0C000000' + count + ms + '640000'); assert.equal(G.hex(s.files[8].slice(52, 63)), '0C000000' + count + ms + '320000'); assert.equal(s.files[8][74], 3);
   assert.equal(await G.storePicture(h, s, l), 0);                                  // same effect: nothing sent
   const l2 = own({ ...design, palette: ['#000000'] });
-  assert.equal(await G.storePicture(h, s, l2), 1);                                 // another: not over the one in use
-  s.pictures[1] = 'G HUB'; await assert.rejects(G.storePicture(h, s, own({ ...design, palette: ['#222222'] })), /fremde/);
+  assert.equal(await G.storePicture(h, s, l2), 0);                                 // the only place there is: replaced
+  assert.equal(d.pictures[0].length, 256);                                         // small effects are sent short
+  s.pictures[0] = 'G HUB'; await assert.rejects(G.storePicture(h, s, own({ ...design, palette: ['#222222'] })), /fremde/);
+
+  // Two places, as on a G915 X: a new picture doesn't replace the one in use. No place: nothing is opened.
+  ({ d, h } = await open(PLAIN)); d.parts = [0, 5, 8, 8]; s = await G.readState(h);
+  l.card = await G.storePicture(h, s, l); await G.save(h, s, [], l); s = await G.readState(h);
+  assert.deepEqual([l.card, await G.storePicture(h, s, l2)], [0, 1]);
+  ({ d, h } = await open(PLAIN)); d.parts = [1, 5, 0]; s = await G.readState(h);
+  assert.equal(s.pictures, null); await assert.rejects(G.storePicture(h, s, l), /keine Tastenfarben/);
 
   // Interrupted at each flash write: either still the old state, or refused for editing; the backup always repairs it.
   for (let n = 0; n < 3; n++) {

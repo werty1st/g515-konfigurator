@@ -18,7 +18,7 @@ Dieses Projekt gäbe es nicht ohne die Vorarbeit anderer, die das Protokoll der 
 | **[federico-duppa/logitech-g515-onboard](https://github.com/federico-duppa/logitech-g515-onboard)** | Ablauf beim Speichern in der G515 | GPL-3.0 |
 | **[OpenMouse-Project/keyboard-protocol](https://github.com/OpenMouse-Project/keyboard-protocol)** | Kodierung und Übertragung eigener Animationen | AGPL-3.0 |
 | **[theo-antonescu/logi-ghub-linux](https://github.com/theo-antonescu/logi-ghub-linux)** | Beschreibung der Effekt-Speicherplätze | GPL-2.0 |
-| **[itsNintu/g502x-onboard-rgb](https://github.com/itsNintu/g502x-onboard-rgb)** | Protokollnotizen zum Speichern von Effekten | MIT |
+| **[itsNintu/g502x-onboard-rgb](https://github.com/itsNintu/g502x-onboard-rgb)** | Protokollnotizen zum Speichern von Effekten, vor allem wie der Effektspeicher angesprochen wird | MIT |
 
 ## Benutzen
 

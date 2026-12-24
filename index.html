@@ -422,8 +422,9 @@ function render() {
   $('hint-own').textContent = e.own ? (device && device.productId === 0xB389 && !FX.PATTERNS[design.pattern].still ? T('Über Bluetooth ruckelt die Live-Vorschau, per USB-Kabel läuft sie flüssiger. Gespeichert spielt die Tastatur den Effekt selbst ab.') : '')
     : T('Ein Klick auf eine Taste macht daraus einen eigenen Effekt, in dem einzelne Tasten ihre Farbe behalten.') + (+$('effect').value === 0x17 ? ' ' + T('Auf Tastendruck reagieren kann nur Ripple selbst.') : '');
   const cable = needsCable() && dirty(); // the reason saving won't work right now
-  $('usbtag').hidden = !e.own; $('usbnote').className = cable ? 'now' : ''; $('tousb').hidden = !cable;
-  $('usbtext').textContent = state && state.unknown && !dirty() ? T('In der Tastatur läuft ein eigener Effekt, den sie nicht zurückmelden kann. Das Bild zeigt ihn deshalb nur in Weiß. Er bleibt erhalten, solange du am Licht nichts änderst und speicherst.') : cable ? T('Du bist über Bluetooth verbunden: Diesen Effekt kannst du ansehen, aber nicht speichern. USB-Kabel anschließen, an der Tastatur auf USB umschalten, dann „Auf USB wechseln“ klicken. Deine Änderungen bleiben erhalten.')
+  const waiting = dirty() && !touched() && !!loadPending();
+  $('usbtag').hidden = !e.own; $('usbnote').className = cable || waiting ? 'now' : ''; $('tousb').hidden = !cable;
+  $('usbtext').textContent = state && state.unknown && !dirty() ? T('In der Tastatur läuft ein eigener Effekt, den sie nicht zurückmelden kann. Das Bild zeigt ihn deshalb nur in Weiß. Er bleibt erhalten, solange du am Licht nichts änderst und speicherst.') : waiting && !cable ? T('Vorgemerkter Effekt ist bereit: „In Tastatur speichern“ überträgt ihn') : cable ? T('Du bist über Bluetooth verbunden: Diesen Effekt kannst du ansehen, in die Tastatur kommt er aber nur per USB-Kabel. Beim Speichern merkt ihn sich so lange der Browser, alles andere wird sofort gespeichert. Zum Übertragen Kabel anschließen, an der Tastatur auf USB umschalten, dann „Auf USB wechseln“ klicken.')
     : T('USB-Kabel nötig zum Speichern von: eigenen Effekten und Farben einzelner Tasten. Alles andere lässt sich auch über Bluetooth speichern.');
   $('o-period').value = p >= 1000 ? (p / 1000).toLocaleString(LANG.current) + ' s' : p + ' ms';
   $('o-dim').value = $('dim').value + ' %'; $('o-brightness').value = $('brightness').value + ' %';
@@ -456,8 +457,8 @@ function render() {
   $('link').className = device ? 'on' : ''; $('device').textContent = device ? device.productName : T('G515 Konfigurator');
   $('link').textContent = !device ? T('Nicht verbunden') : demo ? 'Demo' : device.productId === 0xB389 ? 'Bluetooth' : 'USB'; $('connect').textContent = T(device ? 'Neu einlesen' : 'Tastatur verbinden');
   $('save').disabled = $('revert').disabled = busy || !dirty();
-  const notes = [T('Ungespeicherte Änderungen'), T('Zum Speichern USB-Kabel nötig')];
-  if (!busy && dirty()) say(notes[+cable]); else if (notes.includes($('status').textContent)) say('');
+  const notes = [T('Ungespeicherte Änderungen'), T('Ungespeicherte Änderungen, eigener Effekt braucht USB'), T('Eigener Effekt ist im Browser vorgemerkt und wartet auf das USB-Kabel'), T('Vorgemerkter Effekt ist bereit: „In Tastatur speichern“ überträgt ihn')];
+  if (!busy && dirty()) say(notes[waiting ? cable ? 2 : 3 : +cable]); else if (notes.includes($('status').textContent)) say('');
 }
 function say(text, bad) { $('status').textContent = text; $('status').className = bad ? 'bad' : ''; }
 
@@ -470,16 +471,36 @@ function listBackups() {
 // Throws if it can't be stored: no write without a backup. A damaged state isn't backed up, it would push out good ones.
 function autoBackup() {
   if (state.problem || demo) return;
-  const b = G.makeBackup(state), all = load(), content = x => JSON.stringify([x.dir, x.files]);
+  const b = G.makeBackup(state), all = load(), content = x => JSON.stringify({ ...x, when: 0 });
   localStorage.setItem(STORE, JSON.stringify([b, ...all.filter(x => content(x) !== content(b))].slice(0, 20)));
 }
 function ask(question) {
   $('question').textContent = question; $('confirm').returnValue = ''; $('confirm').showModal();
   return new Promise(r => $('confirm').addEventListener('close', () => r($('confirm').returnValue === 'ok'), { once: true }));
 }
+// An own effect that couldn't be sent for lack of a cable: { design, dim, idle, sleep }. It is kept in this browser and comes back as an unsaved change until it is sent or discarded.
+// ponytail: one for all keyboards, tell them apart by serial number if someone has two
+const PENDING = 'g515-pending';
+function loadPending() {
+  try { const p = JSON.parse(localStorage.getItem(PENDING)), design = p && FX.valid(p.design); return design ? { ...p, design } : null; } catch { return null; }
+}
+const setPending = p => { if (p) localStorage.setItem(PENDING, JSON.stringify(p)); else localStorage.removeItem(PENDING); };
+let settled = ''; // the form after reading, with the pending effect
+const touched = () => dirty() && snapshot() !== settled;
+function applyPending() {
+  const p = loadPending();
+  if (p) {
+    design = p.design; $('effect').value = 0x0C; showDesign();
+    for (const k of ['dim', 'idle', 'sleep']) $(k).value = p[k];
+    if (!dirty()) setPending(null); // it is in the keyboard
+  }
+  settled = snapshot();
+}
+// What works over any connection comes first, then the own effect if it can be sent now.
 async function restore(backup, question) {
   if (!await ask(question)) return;
-  await run('Schreibe … Tastatur nicht trennen', async () => { G.parseBackup(backup); autoBackup(); await stopLive(); await G.restore(hidpp, state, backup); await read(); }, 'Wiederhergestellt');
+  await run('Schreibe … Tastatur nicht trennen', async () => { G.parseBackup(backup); autoBackup(); await stopLive(); setPending(null); setPending(await G.restore(hidpp, state, backup)); await read(); }, 'Wiederhergestellt');
+  if (state && !state.problem && loadPending() && dirty() && !needsCable()) await $('save').onclick();
 }
 $('restore').onclick = () => restore(load()[$('backups').value], T('Backup vom {0} in die Tastatur schreiben?', $('backups').selectedOptions[0].text));
 $('reset').onclick = () => restore(G.FACTORY_BACKUP, T('Alle Belegungen und die Beleuchtung auf den Werkszustand zurücksetzen?'));
@@ -516,7 +537,9 @@ async function read() {
   $('keyson').checked = s.keysOn; $('nolive').hidden = l.effect !== 0x18;
   $('l-brightness').hidden = s.brightness === null; $('brightness').value = s.brightness ?? 100;
   for (const k of ['startup', 'shutdown']) { $('l-' + k).hidden = s[k] === null; $(k).checked = !!s[k]; }
-  initial = snapshot(); listBackups();
+  if (l.effect === 0x0C && !s.unknown) s.own = { design: FX.canonical(design), picture: names[l.card] || undefined };
+  initial = settled = snapshot(); listBackups();
+  if (!s.problem) applyPending();
   if (records.length && !s.keysOn && !s.problem) throw new Error('Belegung ist gespeichert, aber ausgeschaltet. Haken bei „Eigene Belegung eingeschaltet“ setzen.');
   if (s.problem) throw new Error(T('{0}. Bitte Backup wiederherstellen oder Werkszustand laden.', s.problem));
 }
@@ -549,7 +572,7 @@ async function open(candidates) {
 }
 const MODELS = [0xC355, 0xB389, 0xC358].map(productId => ({ vendorId: 0x046D, productId })); // USB, Bluetooth, wired-only G515
 $('connect').onclick = async () => {
-  if (dirty() && !await ask(T('Ungespeicherte Änderungen verwerfen?'))) return;
+  if (touched() && !await ask(T('Ungespeicherte Änderungen verwerfen?'))) return;
   if (device) return run('Lese Tastatur …', read, 'Gelesen');
   if (demo) return run('Lese Tastatur …', () => open([new FakeG515()]), 'Demo: es ist keine echte Tastatur verbunden');
   return choose();
@@ -561,18 +584,19 @@ async function choose() {
 }
 // The keyboard talks over one connection at a time, chosen on the keyboard itself.
 $('switch').onclick = $('tousb').onclick = async () => { if (await ask(T('Zuerst an der Tastatur selbst umschalten: für USB das Kabel anschließen und auf USB stellen, für Bluetooth auf Bluetooth stellen. Der Knopf hier allein wechselt die Verbindung nicht. Danach „Fortfahren“ klicken und die G515 auswählen. Deine Änderungen bleiben erhalten.'))) await choose(); };
-$('revert').onclick = () => run('Lese Tastatur …', read, 'Verworfen');
+$('revert').onclick = () => { setPending(null); return run('Lese Tastatur …', read, 'Verworfen'); };
 $('save').onclick = () => {
   for (const k of ['idle', 'sleep']) if (!$(k).reportValidity()) return;
   return run('Schreibe … Tastatur nicht trennen', async () => {
     const [, was, brightness, startup, shutdown] = JSON.parse(initial), now = lighting();
-    const changed = JSON.stringify(now) !== JSON.stringify(was), keys = JSON.stringify(records.map(G.hex).sort()) !== JSON.stringify(state.records.map(G.hex).sort());
+    let waits = false, changed = JSON.stringify(now) !== JSON.stringify(was);
+    const keys = JSON.stringify(records.map(G.hex).sort()) !== JSON.stringify(state.records.map(G.hex).sort());
     if (changed && !(now.effect in G.EFFECTS && $('effect').value)) throw new Error('Bitte zuerst einen Effekt wählen');
+    if (changed && needsCable()) { waits = true; changed = false; } // everything else is saved, the effect waits in the browser
     if (changed && now.effect === 0x0C) {
       Object.assign(now, FX.animate(now.design, LAYOUT));
       const name = G.pictureName(now);
       if (!(state.pictures || []).includes(name)) {
-        if (device.productId === 0xB389) throw new Error('Eigene Effekte lassen sich nur per USB-Kabel speichern: Kabel anschließen, an der Tastatur auf USB umschalten, links „USB / Bluetooth wechseln“ klicken, G515 auswählen, nochmal speichern');
         localStorage.setItem(COLORS, JSON.stringify({ ...loadColors(), [name]: now.design, '': now.design })); // '': see readPictures
         await stopLive();
       }
@@ -588,6 +612,7 @@ $('save').onclick = () => {
       await read().catch(() => {});
       throw state && state.problem ? new Error(T('Speichern abgebrochen ({0}). Bitte letztes Backup wiederherstellen.', e)) : e;
     }
+    setPending(waits ? { design: now.design, dim: now.dim, idle: now.idle, sleep: now.sleep } : null);
     await read();
   }, 'In der Tastatur gespeichert und geprüft');
 };
@@ -597,7 +622,7 @@ function gone(d) {
   hidpp.close(); device = hidpp = state = shownBrightness = null; live = false;
   render(); say(draft ? T('Tastatur getrennt. Deine Änderungen bleiben erhalten, bitte neu verbinden.') : T('Tastatur getrennt'), true);
 }
-addEventListener('beforeunload', e => { if (busy || dirty()) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (busy || touched()) e.preventDefault(); });
 
 // ---- language: everything standing in the page now is German; each text we have a translation for is remembered with its place ----
 const PLACES = [];

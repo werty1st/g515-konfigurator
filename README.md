@@ -32,7 +32,9 @@ Dieses Projekt gäbe es nicht ohne die Vorarbeit anderer, die das Protokoll der 
 | --- | --- | --- |
 | Tastenbelegung, eingebaute Effekte, Helligkeit, Energie, Backup | ✓ | ✓ |
 | Eigene Effekte und Farben einzelner Tasten **ansehen** | ✓ | ✓ (ruckelt) |
-| Eigene Effekte und Farben einzelner Tasten **speichern** | ✓ | nur per USB |
+| Eigene Effekte und Farben einzelner Tasten **speichern** | ✓ | nur per USB, wartet so lange im Browser |
+
+Ein Backup enthält Belegung, Licht samt eigenem Effekt, Helligkeit und Schalter. Fehlt der eigene Effekt in der Tastatur und ist kein Kabel angeschlossen, wird alles andere sofort eingespielt. Der Effekt bleibt im Browser vorgemerkt und lässt sich per USB nachträglich übertragen.
 
 Belegung und Licht liegen danach in der Tastatur und gelten an jedem Rechner. Vor jedem Speichern sichert der Browser den alten Zustand, unter „Backup“ lässt er sich zurückholen. Die Seite überträgt keine Daten ins Netz.
 

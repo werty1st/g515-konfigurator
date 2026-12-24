@@ -118,6 +118,13 @@ function canonical(d) {
   return { pattern: d.pattern, palette: d.palette.slice(0, p.colors), background: p.background ? d.background : '#000000',
     direction: p.direction ? d.direction : 'right', period: p.still ? 5000 : d.period, keys: d.keys };
 }
+// The design in a form that is safe to use, null if it isn't one. For backup files.
+function valid(d) {
+  const color = c => typeof c === 'string' && /^#[0-9a-f]{6}$/.test(c);
+  return d && Object.hasOwn(PATTERNS, d.pattern) && Array.isArray(d.palette) && d.palette.length >= 1 && d.palette.length <= 8 && d.palette.every(color) && color(d.background)
+    && Object.hasOwn(DIRECTIONS, d.direction) && d.period >= 1000 && d.period <= 20000 && d.keys && typeof d.keys === 'object'
+    && Object.entries(d.keys).every(([usage, c]) => /^\d{1,3}$/.test(usage) && +usage < 256 && color(c)) ? canonical(d) : null;
+}
 // A design in at most `room` bytes, so another browser can read it from the keyboard; null if it doesn't fit. The order of
 // PATTERNS, DIRECTIONS and PALETTES is part of the format: only append.
 // pattern | direction << 4, period / 250 ms, number of colours (or 128 + palette), colours, background if used, number of keys, usage + colour of each
@@ -139,5 +146,5 @@ function unpack(bytes) {
   for (let left = bytes[at++]; left > 0 && at < bytes.length; left--) { const usage = bytes[at++]; keys[usage] = color(); }
   return { pattern, palette: [...palette], background, direction, period: bytes[1] * 250, keys };
 }
-root.FX = { canonical, pack, unpack, PATTERNS, DIRECTIONS, PALETTES, RAINBOW, FIRE, RECORDS, commands, animate };
+root.FX = { canonical, valid, pack, unpack, PATTERNS, DIRECTIONS, PALETTES, RAINBOW, FIRE, RECORDS, commands, animate };
 })(globalThis);

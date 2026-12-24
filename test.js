@@ -161,6 +161,23 @@ const open = async files => { const d = new Fake(files), h = new G.Hidpp(d); ret
     s = await G.readState(h);
     assert.equal(s.problem, null); assert.equal(G.hex(s.files[8]), PLAIN[8]); assert.equal(G.hex(s.dir), PLAIN[0]);
   }
+  // A backup brings back the settings, and the own effect as far as the connection allows.
+  ({ d, h, s } = await open(FIVE)); const first = own({ ...design, pattern: 'wave', palette: FX.PALETTES.Ozean });
+  first.card = await G.storePicture(h, s, first); await G.save(h, s, s.records, first); d.restart(); s = await G.readState(h);
+  s.own = { design: FX.canonical(first.design), picture: s.pictures[0] };
+  const all = JSON.parse(JSON.stringify(G.makeBackup(s))), mine = G.hex(s.files[8]);
+  await G.setBrightness(h, 77); await G.setKeysOn(h, false); await G.save(h, s, [], null); s = await G.readState(h);
+  assert.equal(await G.restore(h, s, all), null);                                   // still in the keyboard: complete at once
+  s = await G.readState(h); assert.deepEqual([G.hex(s.files[8]), s.brightness, s.keysOn, s.records.length], [mine, 20, true, 5]);
+  await G.save(h, s, [], { ...s.lighting, effect: 1, color: '#ff0000' }); d.pictures[0] = null; s = await G.readState(h);
+  const missing = await G.restore(h, s, all); s = await G.readState(h);              // gone: keys back, light as it was, effect returned
+  assert.deepEqual([s.problem, s.records.length, s.lighting.effect, s.lighting.color], [null, 5, 1, '#ff0000']);
+  assert.deepEqual(missing, { design: all.design, dim: 50, idle: s.lighting.idle, sleep: s.lighting.sleep });
+  d.files.set(0, new Uint8Array(16)); s = await G.readState(h); assert(s.problem);  // also repairs a damaged keyboard
+  await G.restore(h, s, all); s = await G.readState(h); assert.deepEqual([s.problem, s.records.length], [null, 5]);
+  for (const x of [{ pattern: 'nope' }, { palette: ['red'] }, { keys: { 4: 'x' } }, { period: 1 }]) assert.throws(() => G.parseBackup({ ...all, design: { ...all.design, ...x } }), /Backup/);
+  ({ d, h, s } = await open(PLAIN));
+
   // Factory reset; a damaged backup is refused.
   await G.restore(h, s, G.FACTORY_BACKUP);
   s = await G.readState(h); assert.equal(s.problem, null); assert.equal(G.hex(s.files[8]), G.hex(s.factoryProfile));

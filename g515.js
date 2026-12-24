@@ -411,27 +411,47 @@ async function storePicture(h, s, l, progress = () => {}) {
 }
 
 // ---- backup ----
+// Older backups have no settings and no design.
 const makeBackup = s => ({ format: 'g515-web-1', when: new Date().toISOString(), dir: s.dir ? hex(s.dir) : null,
-  files: Object.fromEntries(Object.entries(s.files).filter(([, d]) => d).map(([f, d]) => [f, hex(d)])) });
+  files: Object.fromEntries(Object.entries(s.files).filter(([, d]) => d).map(([f, d]) => [f, hex(d)])),
+  settings: { brightness: s.brightness, keysOn: s.canBind ? s.keysOn : null, startup: s.startup, shutdown: s.shutdown },
+  ...s.own }); // own: { design, picture }, what the app knows about the own effect in use; the keyboard doesn't return it
 function parseBackup(b) {
   if (!b || b.format !== 'g515-web-1') throw new Error('Keine gültige Backup-Datei');
   const files = Object.fromEntries(Object.entries(b.files || {}).map(([f, d]) => [Number(f), unhex(d)]));
   const dir = b.dir ? unhex(b.dir) : null, problem = check(dir, files);
   if (problem) throw fail('Backup unbrauchbar: {0}', problem);
-  return { dir, files };
+  const design = b.design === undefined ? null : FX.valid(b.design), given = b.settings || {}, settings = {};
+  if (b.design !== undefined && !design) throw fail('Backup unbrauchbar: {0}', 'Unbekannter Effekt');
+  if (Number.isInteger(given.brightness) && given.brightness >= 0 && given.brightness <= 100) settings.brightness = given.brightness;
+  for (const k of ['keysOn', 'startup', 'shutdown']) if (typeof given[k] === 'boolean') settings[k] = given[k];
+  return { dir, files, settings, design, picture: b.picture };
 }
 // Does not depend on the user files currently on the keyboard, so it also repairs an interrupted save.
+// If the backup's own effect isn't in the keyboard any more, the present light stays and the effect is returned: { design, dim, idle, sleep }.
 async function restore(h, s, backup) {
-  let { dir, files } = parseBackup(backup);
+  let { dir, files, settings, design, picture } = parseBackup(backup), missing = null;
   if (!dir) {
     files = { [USER_PROFILE]: s.factoryProfile };
     dir = buildDirectory([{ number: 1, feature: 0x8101, flags: 0x40, length: PROFILE_LENGTH, crc: crc32(s.factoryProfile), file: USER_PROFILE }]);
+  }
+  const p = files[USER_PROFILE], card = p[RECORDS + (p[CHOICE] & 1 ? 0 : RECORD) + 1], light = decodeLighting(p);
+  if (design && light.effect === 0x0C && !(picture && (s.pictures || [])[card] === picture)) {
+    missing = { design, dim: light.dim, idle: light.idle, sleep: light.sleep };
+    const now = !s.problem && s.files[USER_PROFILE] || s.factoryProfile, mixed = p.slice();
+    mixed.set(now.slice(RECORDS, CHOICE + 1), RECORDS);
+    files = { ...files, [USER_PROFILE]: mixed };
+    dir = buildDirectory(entriesOf(dir).map(e => e.file === USER_PROFILE ? { ...e, crc: crc32(mixed) } : e));
   }
   for (const e of entriesOf(dir))
     if (!same(await readFile(h, e.file, e.length), files[e.file])) await writeFile(h, e.file, files[e.file]);
   if (!same(await readFile(h, USER_DIR, dir.length), dir)) await writeFile(h, USER_DIR, dir);
   await activate(h, dir);
-  if (entriesOf(dir).some(isBindings)) await setKeysOn(h, true);
+  if (s.canBind && (settings.keysOn !== undefined || entriesOf(dir).some(isBindings))) await setKeysOn(h, settings.keysOn ?? true);
+  if (settings.brightness !== undefined && s.brightness !== null) await setBrightness(h, settings.brightness);
+  if (settings.startup !== undefined && s.startup !== null) await setPowerEffect(h, 0x01, settings.startup);
+  if (settings.shutdown !== undefined && s.shutdown !== null) await setPowerEffect(h, 0x40, settings.shutdown);
+  return missing;
 }
 const FACTORY_BACKUP = { format: 'g515-web-1', dir: null, files: {} };
 
